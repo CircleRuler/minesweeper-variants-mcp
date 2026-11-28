@@ -1,0 +1,212 @@
+# minesweeper-variants-mcp
+
+让 AI **不靠截图识别、不靠模拟鼠标点击**，直接通过结构化工具玩《14种扫雷变体》（14 Minesweeper Variants）。
+
+支持 **1 代和 2 代**，同一套代码自动适配。
+
+配套的求解器覆盖了标准规则和多种变体（`[Q]` 无方 / `[W]` 数墙 / `[C]` 八连通），
+实测可以零猜测、零失误地完美通关。
+
+---
+
+## 原理
+
+游戏是 **Godot 3.4.5 Mono（C#）** 导出，逻辑在未加密、未混淆的托管程序集里。
+桥接以 C# 程序集形式注入游戏进程，用反射直接读写游戏对象 —— 不碰内存、不 hook 渲染。
+
+```
+AI (MCP client)
+   │ stdio (JSON-RPC)
+   ▼
+mcp/mcp_server.py  ── TCP 127.0.0.1:18765 ──▶  AIBridge.dll（游戏进程内）
+                                                  │ 反射调用
+                                                  ▼
+                                          PuzzleGrid / MinesweeperSolver
+```
+
+AI 拿到的棋盘和人类在屏幕上看到的一致：未翻开格、线索数字、旗子、问号格。
+没有任何“答案泄漏” —— 答案盘面所在的 `Solver.RawProblem` 刻意**没有**暴露成 MCP 工具。
+
+## 工具（12 个）
+
+| 工具 | 说明 |
+| --- | --- |
+| `game_status` | 桥接状态、当前场景、代数（1/2） |
+| `list_level_sets` | 列出可玩关卡集 |
+| `start_level` | 开始关卡（优先选没通关过的），如 `[V]5x5`、`[Q]7x7`、`[2H]6x6` |
+| `get_board` | 读棋盘（玩家视角，含线索）。`finished=true` 表示已通关 |
+| `reveal_cell` | 翻开格子 |
+| `flag_cell` | 插旗 |
+| `reset_level` | 重来 |
+| `autofinish` | 自动翻开剩余格（**游戏内建功能**，等同按空格键，不是作弊） |
+| `imperfect_status` | 查完美通关状态 |
+| `list_rules` | 当前关卡规则 |
+| `get_hint` | ⚠️ 提示功能（全部）：一次给出所有可推格，正常游玩请勿使用 |
+| `get_hint1` | ⚠️ 提示功能（单步）：只给一步，相当于按一次提示按钮 |
+
+### 坐标约定
+
+对外统一 **`x` = 列，`y` = 行**，`(0,0)` 是左上角，与 `grid[y][x]` 一一对应。
+
+> 游戏内部的 `State` 是 `[行, 列]`（`Solver.Click` 的第一个下标是行）。
+> 桥接在读盘面和点格子时都做了转换，调用方不需要关心。
+
+### 棋盘字符
+
+| 字符 | 含义 |
+| --- | --- |
+| `#` | 未翻开 |
+| `_` | 已翻开无线索 |
+| `F` | 已插旗 |
+| `Q` | 问号（预先翻开的固定格，不可点击） |
+| `数字` | 线索 |
+| `?` | 带规则前缀的线索，完整内容见 `clues` 字段（如 `{"1,0": "V2"}`） |
+| `T`/`S`/`R` | 数墙类变体的线索格，真值在 `clues` 字段 |
+
+## 安装
+
+需要 **Python 3.8+**（纯标准库）和 **.NET SDK**（编译桥接用）。
+
+```bash
+# 1) 把游戏 pck 解包到 mv1/（1 代）和 mv2/（2 代）
+#    只需要其中的 .mono/assemblies/Release/*.dll
+python tools/pck_tool.py
+
+# 2) 编译桥接（必须用游戏自带的 .NET 4.x 程序集）
+python tools/build_bridge.py
+
+# 3) 生成注入版程序集
+python mcp/build_both.py
+
+# 4) 装到游戏目录（自动识别 1 代 / 2 代）
+python mcp/patch_game.py "C:\Program Files (x86)\Steam\steamapps\common\14 Minesweeper Variants"
+python mcp/patch_game.py "C:\Program Files (x86)\Steam\steamapps\common\14 Minesweeper Variants 2"
+```
+
+> 会替换游戏目录里的 `MineVar.pck` 并新增 `AIBridge.dll`。
+> 原版 pck 会自动备份到 `_backup/steam_orig_1/` 和 `_backup/steam_orig_2/`。
+> **改过文件后请关闭该游戏的 Steam 云同步**，否则可能被覆盖回去。
+
+## 运行
+
+```bash
+python mcp/launcher.py                              # 自动找 deploy/ 或环境变量 AIBRIDGE_GAME_DIR
+python mcp/launcher.py "路径/到/游戏目录"            # 指定目录
+```
+
+启动器会启动游戏并自动点掉启动时可能出现的原生告警框（它会阻塞主循环）。
+
+## 接入 MCP
+
+```json
+{
+  "mcpServers": {
+    "minesweeper-variants": {
+      "command": "python",
+      "args": ["路径/minesweeper-variants-mcp/mcp/mcp_server.py"],
+      "env": {
+        "AIBRIDGE_GAME_DIR": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\14 Minesweeper Variants"
+      }
+    }
+  }
+}
+```
+
+`AIBRIDGE_GAME_DIR` 用于游戏崩溃后自动重启（长跑多局时偶发）。
+
+## 求解器
+
+`solvers/` 下是纯逻辑求解器，只吃 `get_board` 的输出，不使用任何提示功能。
+
+| 文件 | 适用 | 思路 |
+| --- | --- | --- |
+| `qsolve.py` | 标准规则 + `[Q]` 无方 | 数字线索聚簇枚举 + 2×2 约束 + 全盘联合枚举 + 全局雷数 |
+| `wsolve.py` | `[W]` 数墙 | 数墙线索还原 + 多条线索联合枚举 + 自由格全局分配 |
+| `csolve9.py` | `[C]` 八连通 | 线索聚簇分解 + 全局雷数/连通性耦合 |
+
+三个求解器共享的核心思路：**把多条约束放在一起解，而不是逐条贪心**。
+很多“看起来需要猜”的局面，其实是局部推理看不见全局约束。
+
+具体踩过的坑写在 [NOTES.md](NOTES.md)。
+
+## 实测记录
+
+全部**不用 `get_hint`**，纯推理。
+
+| 关卡 | 结果 |
+| --- | --- |
+| 1 代 `[V]8x8-26-11355` | 0 猜测通关 |
+| 1 代 `[Q]5x5` / `6x6` / `7x7` / `8x8` | 各 3 局，**12/12 通关 + 12/12 完美** |
+| 1 代 `[W]6x6-14-7034` | 0 猜测通关，完美 |
+| 1 代 `[W]7x7-20-12033` / `10637` / `8577` | 0 猜测通关，完美 |
+| 1 代 `[C]5x5` / `6x6` / `7x7` | 各 3 局通关，完美 |
+| 1 代 `[C]8x8` | 3 局中 2 局通关（残局偶发推不动） |
+| 2 代 `[2H]6x6-14-439` | 完美通关，解锁 `[2H]7x7` |
+
+## 两个游戏机制（实测确认）
+
+**1. 踩雷或插错旗 → 本局记为「非完美通关」。**
+
+游戏在 `Player._GuiInput` 的 `catch` 分支里调 `SetImperfect(true)`，
+写 `SaveState.Data.Board.Imperfect`，同时把星星换成空心。
+
+正常游玩时游戏会弹窗让你「撤销」，所以人类点错不会被直接判死。
+但直接调 `Solver.Click` 会绕过这层判定 —— 桥接现在复刻了游戏行为，
+所以 `imperfect_status` 和 `reveal_cell`/`flag_cell` 的返回值能如实反映。
+
+> 副作用：`flag_cell` 插到非雷格会得到 `result=not_a_mine`，**并且这局就废了**。
+> 这等于游戏白送你一条「这格不是雷」的信息，代价是完美通关。正常游玩时别拿它试探。
+
+**2. 雷全标出来之后可以一键自动翻开。**
+
+游戏内建（默认空格键，`KeyAutoComplete`），实现是 `Player.TryAutoFinish`。
+条件由 `Solver.CanAutoFinish` 判定，满足任一条即可：
+
+- 已插旗数 == 总雷数
+- 剩余雷数 == 未翻开格数
+
+满足后游戏会把剩下所有格子直接翻开并结算，**不算作弊**。对应 `autofinish`。
+
+## 存档里那个数字不是秒数
+
+`SaveData.Data.Puzzles` 是 `Dictionary<string,int>`，看着像 `"[W]7x7-20-12033": 29`，
+很容易误读成「29 秒」。实际 `RecordFinishLevel` 的 `time` 参数**根本没被使用**，
+存的是位掩码：
+
+| 位 | 含义 |
+| --- | --- |
+| bit0 (`&1`) | 完美通关 |
+| bit2 (`&4`) | 通关过 |
+| bit3-5 (`>>3 &7`) | 重玩次数（每次 +8，满 7 回绕） |
+| bit6 (`&0x40`) | 极限完美 |
+
+所以 `29 = 0b00011101` 读作：完美 ✓、已通关 ✓、重玩过 3 次。
+
+## 已知限制
+
+- **桥接跑在游戏主线程上**，所以桥接内部绝不能 `Thread.Sleep` 等状态 ——
+  那会阻塞 Godot 帧循环，Solver 反而永远初始化不完（死锁）。
+  等待一律交给 MCP 侧轮询。
+- 2 代切场景后 `Solver` 要过几帧才就绪，`get_board` 会自动轮询等待。
+- 通关结算需要棋盘全开后调 `Win()`（MCP 已自动处理）。
+  游戏只在真实鼠标事件里调 `Win()`，直接调 `Solver.Click` 会绕过它。
+- `[C]` 的残局（剩 2-3 格且完全没有线索覆盖）偶发推不动。
+  求解器会明确报「推不动」而不是乱猜，不会踩雷。
+- 长跑多局时游戏偶尔会崩（Godot 场景反复重建导致信号重复连接）。
+  MCP 侧有自愈：检测到连接失败会自动重启游戏。
+
+## 目录
+
+```
+minesweeper-variants-mcp/
+  mcp/            MCP 服务器 + 启动器 + 安装脚本
+  solvers/        纯逻辑求解器（qsolve / wsolve / csolve9）
+  tools/          桥接源码（C#）+ 注入工具 + pck 打包
+  examples/       对局脚本与回归测试
+  NOTES.md        开发笔记：踩过的坑
+  Mod调查报告.md   最初的技术调查
+```
+
+## 许可
+
+仅供学习和研究使用。修改游戏文件前请自行备份。

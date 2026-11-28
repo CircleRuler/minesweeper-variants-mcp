@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 构建产物
+work/
+_bridge/
+deploy/
+mv1/
+mv2/
+_backup/
+*.dll
+*.pck
+*.pdb
+
+# 注入工具的中间产物
+tools/inject_src/bin/
+tools/inject_src/obj/
+
+# 截图 / 临时
+shots/
+*.png
+*.log
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+.DS_Store

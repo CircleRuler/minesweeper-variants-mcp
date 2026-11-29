@@ -211,7 +211,8 @@ namespace AIBridgeNS
             if (name == "nativehint") return NativeHint();
             if (name == "leakcheck") return LeakCheck();
             if (name == "sets") return ListSetKeys();
-            if (name == "forceset") return ForceSet(p.Length > 1 ? p[1] : "");
+            if (name == "forceset") return ForceSet(p.Length > 1 ? p[1] : "",
+                                                     p.Length > 2 ? int.Parse(p[2]) : -1);
             if (name == "play2") return PlayViaMenu(p.Length > 1 ? p[1] : "");
             if (name == "finish") return FinishLevel();
             if (name == "autofinish") return AutoFinishLevel();
@@ -228,6 +229,8 @@ namespace AIBridgeNS
             if (name == "playerinfo") return PlayerInfo();
             if (name == "introspect") return Introspect(p.Length > 1 ? p[1] : "Player");
             if (name == "levels") return ListLevels(p.Length > 1 ? p[1] : "");
+            if (name == "puzzles") return ListPuzzles(p.Length > 1 ? p[1] : "",
+                                                      p.Length > 2 ? int.Parse(p[2]) : 20);
             if (name == "play") return PlayLevel(p.Length > 1 ? p[1] : "");
             if (name == "click") return ClickSafe(p);
             if (name == "clickjson") return ClickJson(string.Join(" ", p, 1, p.Length - 1));
@@ -835,6 +838,42 @@ namespace AIBridgeNS
 
         // ---- 关卡导航 ----
 
+        /// 列出某个集合下的具体关卡 ID（用于按 ID 精确进入，便于测试换盘面）。
+        static string ListPuzzles(string filter, int limit)
+        {
+            var sb = new StringBuilder();
+            try
+            {
+                var dbType = FindType("PuzzleDatabase");
+                if (dbType == null) return "ERR no PuzzleDatabase\n";
+                var f = dbType.GetField("PuzzleDict",
+                    BindingFlags.Public | BindingFlags.Static | BindingFlags.NonPublic);
+                var dict = f?.GetValue(null) as System.Collections.IDictionary;
+                if (dict == null) return "ERR PuzzleDict null\n";
+
+                var keys = new List<string>();
+                foreach (var keyObj in dict.Keys)
+                {
+                    var id = keyObj as string;
+                    if (string.IsNullOrEmpty(id)) continue;
+                    if (filter.Length > 0
+                        && id.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    keys.Add(id);
+                }
+                keys.Sort(StringComparer.Ordinal);
+                sb.Append("count=").Append(keys.Count).Append('\n');
+                int n = 0;
+                foreach (var id in keys)
+                {
+                    if (n >= limit) break;
+                    sb.Append(id).Append('\n');
+                    n++;
+                }
+            }
+            catch (Exception e) { sb.Append("EX ").Append(e.Message).Append('\n'); }
+            return sb.ToString();
+        }
+
         static string ListLevels(string filter)
         {
             var sb = new StringBuilder();
@@ -1236,7 +1275,14 @@ namespace AIBridgeNS
                     var nm2 = (pars[i].Name ?? "").ToLowerInvariant();
                     if (nm2.Contains("problem") || nm2.Contains("raw")) args[i] = problemObj;
                     else if (nm2.Contains("state")) args[i] = copy;
-                    else if (pt == typeof(bool)) args[i] = false;
+                    else if (pt == typeof(bool))
+                    {
+                        // 关键：SolveIrrefutably(state, vanillaOnly=false, useMineCount=true)
+                        // 第三个参数 useMineCount 默认是 true —— 启用「总雷数」约束。
+                        // 早期版本这里一律传 false，把总雷数约束关掉了，
+                        // 导致残局推不动（雷数明明够用却推不出）。
+                        args[i] = nm2.Contains("minecount") || nm2.Contains("usemine") || nm2.Contains("usetotal");
+                    }
                     else if (pt == typeof(int)) args[i] = -1;
                     else if (pars[i].HasDefaultValue) args[i] = pars[i].DefaultValue;
                     else args[i] = null;
@@ -1879,7 +1925,7 @@ namespace AIBridgeNS
             catch { return null; }
         }
 
-        static string ForceSet(string setName)
+        static string ForceSet(string setName, int index = -1)
         {
             var sb = new StringBuilder();
             try
@@ -1931,20 +1977,41 @@ namespace AIBridgeNS
                         }
                     }
                 }
+                // 前缀匹配之前，先精确找「键名完全等于 setName」的集合。
+                // 否则传 "[M]5x5" 会被 StartsWith 抢先匹配到 "[M][@c]5x5"，
+                // 导致打的关卡和预期不符（实测踩过）。
+                if (target == null)
+                {
+                    foreach (var kv in entries)
+                    {
+                        if (kv.Key != setName) continue;
+                        var v = kv.Value;
+                        var list = v?.GetType().GetProperty("Puzzles")?.GetValue(v) as System.Collections.IList;
+                        if (list == null || list.Count == 0) continue;
+                        target = v; foundKey = kv.Key; break;
+                    }
+                }
                 if (target == null)
                 {
                     // 2 代键名带尺寸（"[V]5x5"）。传 "[V]" 时取该前缀下第一个集合。
+                    // 注意：StartsWith 会命中 "[M][@c]" 这类带后缀的键，
+                    // 所以先按「最长公共前缀长度」排序，优先选最贴近的。
+                    var bestKey = (string)null;
+                    object bestVal = null;
                     foreach (var kv in entries)
                     {
                         var k = kv.Key;
-                        if (k == setName || k.StartsWith(setName))
+                        if (k != setName && !k.StartsWith(setName)) continue;
+                        var v = kv.Value;
+                        var list = v?.GetType().GetProperty("Puzzles")?.GetValue(v) as System.Collections.IList;
+                        if (list == null || list.Count == 0) continue;
+                        if (bestKey == null || k.Length < bestKey.Length)
                         {
-                            var v = kv.Value;
-                            var list = v?.GetType().GetProperty("Puzzles")?.GetValue(v) as System.Collections.IList;
-                            if (list == null || list.Count == 0) continue;
-                            target = v; foundKey = k; break;
+                            bestKey = k;
+                            bestVal = v;
                         }
                     }
+                    if (bestVal != null) { target = bestVal; foundKey = bestKey; }
                 }
                 if (target == null)
                 {
@@ -1964,22 +2031,34 @@ namespace AIBridgeNS
                 var plist = t.GetProperty("Puzzles")?.GetValue(target) as System.Collections.IList;
                 if (plist == null || plist.Count == 0) return sb.Append("ERR no puzzles\n").ToString();
 
-                // 优先选「还没通关过」的关卡；都打过了就退回第一关。
-                var finishedIds = GetFinishedPuzzleIds();
                 string puzzleId = null;
                 string firstId = null;
-                for (int i = 0; i < plist.Count; i++)
+                if (index >= 0)
                 {
-                    var nm = plist[i]?.GetType().GetProperty("Name")?.GetValue(plist[i]) as string;
-                    if (string.IsNullOrEmpty(nm)) continue;
-                    if (firstId == null) firstId = nm;
-                    if (finishedIds == null || !finishedIds.Contains(nm))
-                    {
-                        puzzleId = nm;
-                        break;
-                    }
+                    // 指定了序号：直接取第 index 关（用于测试换盘面）
+                    if (index >= plist.Count)
+                        return sb.Append("ERR index out of range, count=")
+                                 .Append(plist.Count).Append('\n').ToString();
+                    puzzleId = plist[index]?.GetType().GetProperty("Name")?.GetValue(plist[index]) as string;
+                    sb.Append("mode=index\n");
                 }
-                if (puzzleId == null) puzzleId = firstId;
+                else
+                {
+                    // 优先选「还没通关过」的关卡；都打过了就退回第一关。
+                    var finishedIds = GetFinishedPuzzleIds();
+                    for (int i = 0; i < plist.Count; i++)
+                    {
+                        var nm = plist[i]?.GetType().GetProperty("Name")?.GetValue(plist[i]) as string;
+                        if (string.IsNullOrEmpty(nm)) continue;
+                        if (firstId == null) firstId = nm;
+                        if (finishedIds == null || !finishedIds.Contains(nm))
+                        {
+                            puzzleId = nm;
+                            break;
+                        }
+                    }
+                    if (puzzleId == null) puzzleId = firstId;
+                }
                 if (puzzleId == null) return sb.Append("ERR no puzzle id\n").ToString();
                 sb.Append("picked=").Append(puzzleId).Append('\n');
 

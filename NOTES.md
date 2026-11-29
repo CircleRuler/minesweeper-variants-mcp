@@ -282,3 +282,71 @@ mask = 8 位环形掩码（CellX 加在【行】、CellY 加在【列】）
 ### 26. 二代 `State` 是 `string[,]` 且线索带规则前缀
 
 `"V2"`、`"2X13"` 这种。网格里压成 `?` 保证对齐，完整内容放 `clues` 段。
+
+---
+
+## 九、两个让「看起来能推」变成「推不动」的隐蔽 bug
+
+### 27. `SolveIrrefutably` 的 `useMineCount` 默认值是 `true`，我传了 `false`
+
+签名：
+
+```csharp
+public int SolveIrrefutably(char[,] state, bool vanillaOnly = false, bool useMineCount = true)
+```
+
+桥接最初按「所有 bool 一律传 false」的偷懒写法填参数，把第三个参数
+`useMineCount` 也传成了 `false` —— **关掉了「总雷数」约束**。
+
+后果：残局时明明雷数够用、能唯一确定，但求解器推不出来。
+实测 `[Q]5x5-8624` 卡在「旗 8 / 总雷 10 / 剩 5 格」，`hint` 返回 `deduced=0`。
+
+修复：按参数名判断，`useMineCount` 传 `true`。
+
+```csharp
+args[i] = nm2.Contains("minecount") || nm2.Contains("usemine") || nm2.Contains("usetotal");
+```
+
+修完同一个残局第 3 轮一次推完 4 格直接通关。
+
+> 教训：反射填参时，**带默认值的参数必须用默认值**，不能按类型一刀切。
+> `pars[i].HasDefaultValue ? pars[i].DefaultValue : ...` 才是安全写法。
+
+### 28. 翻完格子不调 `finish`，存档完全不写
+
+游戏只在真实鼠标事件（`_GuiInput` / `_Input`）里调 `Win()`。
+直接调 `Solver.Click` 把格子全翻开，**没有任何存档变化**。
+
+对照实验（同一关，只差有没有调 `finish`）：
+
+| 阶段 | 操作 | 存档记录 |
+| --- | --- | --- |
+| 1 | 翻完所有格子，不调 finish | **无记录** |
+| 2 | 调 `finish` | `= 5`（完美 + 通关） |
+
+这导致过一批「打了 24 关但一关没存」的情况 —— 看起来有数，
+实际是历史遗留记录，新打的全白打。
+
+> 任何批量通关脚本，每局结束必须显式 `finish`。
+
+### 29. `forceset [M]5x5` 被 `StartsWith` 抢先匹配到 `[M][@c]5x5`
+
+集合查找里有一段前缀匹配：
+
+```csharp
+if (k == setName || k.StartsWith(setName)) { ... }
+```
+
+传 `[M]5x5` 时，字典里 `[M][@c]5x5` 排在前面就先命中了它。
+结果打的是另一个集合，统计当然对不上。
+
+修复：前缀匹配之前先做一次**精确匹配**；前缀兜底时选「最短的匹配键」。
+
+### 30. 存档里的关卡 ID 可能带 `@c` 后缀
+
+`[M]` 和 `[N]` 的关卡 ID 实际是 `[M][@c]5x5-10-11976` 这种形式。
+统计存档时正则要兼容 `(\[@c\])?`，否则会以为「一关都没记」。
+
+注意这是**游戏自己的命名**，不是选错集合 —— `key=[M]5x5` 是对的，
+只是它里面的 puzzle id 带后缀。
+

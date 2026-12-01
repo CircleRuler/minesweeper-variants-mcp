@@ -9,16 +9,17 @@
 """
 
 import os
-import pathlib
 import sys
 import time
 
-REPO = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO / "mcp"))
-from launcher import launch, bridge_cmd
+_HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, _HERE)                       # tsolve 与本文件同目录
+sys.path.insert(0, os.path.join(_HERE, "..", "mcp"))   # launcher
 
-GAME = os.environ.get("AIBRIDGE_GAME_DIR",
-                      r"C:\Program Files (x86)\Steam\steamapps\common\14 Minesweeper Variants")
+from launcher import launch, bridge_cmd
+import tsolve
+
+GAME = r"C:\Program Files (x86)\Steam\steamapps\common\14 Minesweeper Variants"
 LIMIT = 20
 
 
@@ -53,8 +54,18 @@ def nb(x, y, w, h):
 
 
 def parse_rules(text):
-    """从 rules 文本判断是否有 2x2 约束。"""
+    """从 rules 文本判断是否有 2x2 约束。
+
+    [T]（无三连）走独立求解器 tsolve，不走这里的 2x2 逻辑。
+    """
     return "无方" in text or "2x2" in text.replace(" ", "")
+
+
+def is_no_triple(text):
+    """判断是不是 [T] 无三连（排除 [T'] 必三连，两者的约束方向相反）。"""
+    if "[T']" in text or "必三连" in text:
+        return False
+    return "[T]" in text or "无三连" in text
 
 
 def block2x2(board_size):
@@ -359,7 +370,8 @@ def play(setname):
 
     rules = bridge_cmd("rules")
     no_square = parse_rules(rules)
-    print("规则判定 no_square =", no_square, flush=True)
+    no_triple = is_no_triple(rules)
+    print(f"规则判定 no_square={no_square} no_triple={no_triple}", flush=True)
     for ln in rules.splitlines():
         if ln.startswith("["):
             print("   ", ln, flush=True)
@@ -382,7 +394,10 @@ def play(setname):
             break
         prev = sig
 
-        mine, safe = deduce(grid, w, h, total, no_square)
+        if no_triple:
+            mine, safe = tsolve.solve(grid, w, h, total)
+        else:
+            mine, safe = deduce(grid, w, h, total, no_square)
         safe = {c for c in safe if grid[c[1]][c[0]] == "#"}
         mine = {c for c in mine if grid[c[1]][c[0]] == "#"}
 

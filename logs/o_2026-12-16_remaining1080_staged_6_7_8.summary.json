@@ -1,0 +1,186 @@
+{
+  "baseline_won": 120,
+  "remaining_total": 1080,
+  "remaining_tested": 1080,
+  "remaining_results": {
+    "won": 1080
+  },
+  "combined_tested": 1200,
+  "combined_won": 1200,
+  "wall_seconds_this_run": 609.2609085000004,
+  "case_seconds": 2346.910128899988,
+  "per_size": {
+    "5x5": {
+      "baseline_won": 30,
+      "remaining": {
+        "won": 270
+      },
+      "combined_won": 300
+    },
+    "6x6": {
+      "baseline_won": 30,
+      "remaining": {
+        "won": 270
+      },
+      "combined_won": 300
+    },
+    "7x7": {
+      "baseline_won": 30,
+      "remaining": {
+        "won": 270
+      },
+      "combined_won": 300
+    },
+    "8x8": {
+      "baseline_won": 30,
+      "remaining": {
+        "won": 270
+      },
+      "combined_won": 300
+    }
+  },
+  "source_unchanged": true,
+  "failures": [],
+  "slowest": [
+    {
+      "puzzle": "[O]7x7-20-11824",
+      "width": 7,
+      "height": 7,
+      "status": "won",
+      "elapsed": 105.85667439999816,
+      "result": {
+        "won": true,
+        "reveals": 26,
+        "flags": 20,
+        "rounds": 15,
+        "t": 105.85658407211304
+      }
+    },
+    {
+      "puzzle": "[O]7x7-20-11516",
+      "width": 7,
+      "height": 7,
+      "status": "won",
+      "elapsed": 97.1320463000011,
+      "result": {
+        "won": true,
+        "reveals": 25,
+        "flags": 20,
+        "rounds": 8,
+        "t": 97.13203501701355
+      }
+    },
+    {
+      "puzzle": "[O]8x8-26-12261",
+      "width": 8,
+      "height": 8,
+      "status": "won",
+      "elapsed": 92.61848350000218,
+      "result": {
+        "won": true,
+        "reveals": 32,
+        "flags": 26,
+        "rounds": 14,
+        "t": 92.61847233772278
+      }
+    },
+    {
+      "puzzle": "[O]8x8-26-11289",
+      "width": 8,
+      "height": 8,
+      "status": "won",
+      "elapsed": 92.42830220000178,
+      "result": {
+        "won": true,
+        "reveals": 36,
+        "flags": 26,
+        "rounds": 9,
+        "t": 92.42829084396362
+      }
+    },
+    {
+      "puzzle": "[O]8x8-26-11774",
+      "width": 8,
+      "height": 8,
+      "status": "won",
+      "elapsed": 71.53377480000199,
+      "result": {
+        "won": true,
+        "reveals": 32,
+        "flags": 26,
+        "rounds": 13,
+        "t": 71.53376293182373
+      }
+    },
+    {
+      "puzzle": "[O]7x7-20-8784",
+      "width": 7,
+      "height": 7,
+      "status": "won",
+      "elapsed": 71.1303973000031,
+      "result": {
+        "won": true,
+        "reveals": 25,
+        "flags": 20,
+        "rounds": 12,
+        "t": 71.13038063049316
+      }
+    },
+    {
+      "puzzle": "[O]8x8-26-12077",
+      "width": 8,
+      "height": 8,
+      "status": "won",
+      "elapsed": 63.89751299999625,
+      "result": {
+        "won": true,
+        "reveals": 33,
+        "flags": 26,
+        "rounds": 14,
+        "t": 63.89750289916992
+      }
+    },
+    {
+      "puzzle": "[O]8x8-26-12981",
+      "width": 8,
+      "height": 8,
+      "status": "won",
+      "elapsed": 63.480738199999905,
+      "result": {
+        "won": true,
+        "reveals": 33,
+        "flags": 26,
+        "rounds": 15,
+        "t": 63.480727195739746
+      }
+    },
+    {
+      "puzzle": "[O]7x7-20-7121",
+      "width": 7,
+      "height": 7,
+      "status": "won",
+      "elapsed": 57.69595059999847,
+      "result": {
+        "won": true,
+        "reveals": 26,
+        "flags": 20,
+        "rounds": 12,
+        "t": 57.695940017700195
+      }
+    },
+    {
+      "puzzle": "[O]7x7-20-9070",
+      "width": 7,
+      "height": 7,
+      "status": "won",
+      "elapsed": 56.696882000003825,
+      "result": {
+        "won": true,
+        "reveals": 24,
+        "flags": 20,
+        "rounds": 12,
+        "t": 56.69687032699585
+      }
+    }
+  ]
+}

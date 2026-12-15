@@ -16,7 +16,8 @@ import subprocess
 import sys
 import time
 
-HOST, PORT = "127.0.0.1", 18765
+HOST = "127.0.0.1"
+PORT = int(os.environ.get("AIBRIDGE_PORT", "18765"))
 u32 = ctypes.windll.user32
 EnumWindowsProc = ctypes.WINFUNCTYPE(ctypes.c_bool, wt.HWND, wt.LPARAM)
 BM_CLICK = 0x00F5
@@ -76,30 +77,48 @@ def bridge_ready(timeout=1.0):
 
 
 def bridge_cmd(cmd, timeout=20.0):
+    """完整读取到 EOF；不能把一个 TCP 分片当作整条响应。"""
+    if "\n" in cmd or "\r" in cmd:
+        raise ValueError("桥接命令必须只有一行")
+    deadline = time.monotonic() + timeout
     with socket.create_connection((HOST, PORT), timeout=timeout) as s:
-        s.settimeout(timeout)
+        s.settimeout(max(0.001, deadline - time.monotonic()))
         s.sendall((cmd + "\n").encode("utf-8"))
-        data = b""
+        chunks = []
         while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("等待完整桥接响应超时")
+            s.settimeout(remaining)
             chunk = s.recv(65536)
             if not chunk:
                 break
-            data += chunk
-            if len(chunk) < 65536:
-                break
-    return data.decode("utf-8", "replace")
+            chunks.append(chunk)
+    return b"".join(chunks).decode("utf-8", "replace")
 
 
 def _default_game_dir():
-    """优先用环境变量，其次同目录下 deploy/，再次上一层 deploy/。"""
+    """找游戏目录。
+
+    优先级：
+      1. 环境变量 AIBRIDGE_GAME_DIR
+      2. mcp/../game_data/deploy（本仓库整理后的位置）
+      3. mcp/deploy、mcp/../deploy（兼容旧布局）
+    """
     env = os.environ.get("AIBRIDGE_GAME_DIR")
     if env:
         return env
     here = os.path.dirname(os.path.abspath(__file__))
-    for cand in (os.path.join(here, "deploy"), os.path.join(os.path.dirname(here), "deploy")):
+    root = os.path.dirname(here)
+    cands = [
+        os.path.join(root, "game_data", "deploy"),
+        os.path.join(here, "deploy"),
+        os.path.join(root, "deploy"),
+    ]
+    for cand in cands:
         if os.path.exists(os.path.join(cand, "MineVar.exe")):
             return cand
-    return os.path.join(here, "deploy")
+    return cands[0]
 
 
 def launch(game_dir=None, max_wait=60, verbose=False):

@@ -5,16 +5,15 @@
   - 每步检查 result，非 ok 即判失败
   - 结束确认 imperfect=False 且存档 IsLevelPerfect=True
 """
+
 import json
 import os
+import pathlib
 import subprocess
 import sys
 import time
 
-import pathlib
-
 REPO = pathlib.Path(__file__).resolve().parent.parent
-
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "mcp"))
 sys.path.insert(0, str(REPO / "solvers"))
@@ -24,7 +23,6 @@ from csolve9 import solve
 GAME = os.environ.get("AIBRIDGE_GAME_DIR", r"C:\Program Files (x86)\Steam\steamapps\common\14 Minesweeper Variants")
 SIZES = [5, 6, 7, 8]
 ROUNDS = 3
-
 
 class Mcp:
     def __init__(self):
@@ -57,7 +55,6 @@ class Mcp:
         if out.get("error"):
             s["err"] += 1
         return out
-
 
 def play_one(m, size):
     setname = f"[C]{size}x{size}"
@@ -116,7 +113,6 @@ def play_one(m, size):
                   f"perfect={st.get('perfect_in_save')}"), {
         "pid": pid, "revealed": revealed, "flagged": flagged, "steps": step,
         "perfect": st.get("perfect_in_save"), "solve_time": dt}
-
 
 p, n, ok = launch(GAME)
 print("bridge=", ok, flush=True)

@@ -4,6 +4,6 @@
     <Nullable>disable</Nullable><AssemblyName>aiinject</AssemblyName><NoWarn>CS0618</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="Mono.Cecil"><HintPath>..\tools\Mono.Cecil.dll</HintPath></Reference>
+    <Reference Include="Mono.Cecil"><HintPath>..\..\game_data\tools\Mono.Cecil.dll</HintPath></Reference>
   </ItemGroup>
 </Project>

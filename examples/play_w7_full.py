@@ -1,14 +1,13 @@
 """再打一局 [W]7x7，用 autofinish 收尾，并完整测试所有 11 个工具。"""
+
 import json
 import os
+import pathlib
 import subprocess
 import sys
 import time
 
-import pathlib
-
 REPO = pathlib.Path(__file__).resolve().parent.parent
-
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "mcp"))
 sys.path.insert(0, str(REPO / "solvers"))
@@ -16,7 +15,6 @@ from launcher import launch, bridge_cmd
 from wsolve import solve
 
 GAME = os.environ.get("AIBRIDGE_GAME_DIR", r"C:\Program Files (x86)\Steam\steamapps\common\14 Minesweeper Variants")
-
 
 class Mcp:
     def __init__(self):
@@ -48,7 +46,6 @@ class Mcp:
             s["err"] += 1
         return out
 
-
 def show(board, title=""):
     g = board.get("grid", [])
     cl = board.get("clues") or {}
@@ -59,7 +56,6 @@ def show(board, title=""):
             k = f"{x},{y}"
             cells.append(cl[k].replace("|", "/") if (ch in "TSR" and k in cl) else ch)
         print("    " + " | ".join(f"{c:>5s}" for c in cells), flush=True)
-
 
 p, n, ok = launch(GAME)
 print("bridge=", ok, flush=True)

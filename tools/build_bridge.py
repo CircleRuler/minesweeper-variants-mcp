@@ -1,72 +1,77 @@
 #!/usr/bin/env python3
-"""编译 AIBridge.dll。
-
-关键点：必须引用【游戏自带】的 .NET 4.x 程序集来编译。
-如果引用 .NET 10 的 mscorlib，生成的程序集引用的是 10.0.0.0，
-而游戏跑在 Mono 6.12（.NET 4.x）上，加载时会报
-  System.Console 10.0.0.0 / System.Private.CoreLib 10.0.0.0 not found
-
-前置：把游戏 pck 解包到 mv1/（需要其中的 .mono/assemblies/Release/*.dll）
-用法: python build_bridge.py
-"""
+"""使用游戏自带的 Mono/.NET 4.x 参考程序集构建 AIBridge.dll。"""
+import argparse
 import glob
 import os
-import pathlib
+from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 
-REPO = pathlib.Path(__file__).resolve().parent.parent
-REFS = REPO / "mv1" / ".mono" / "assemblies" / "Release"
-OUT = REPO / "work" / "AIBridge.dll"
-SRC = REPO / "tools" / "bridge_src" / "*.cs"
-
+ROOT = Path(__file__).resolve().parent.parent
+OUTPUT = ROOT / "game_data" / "_bridge" / "AIBridge.dll"
+SOURCE_DIR = ROOT / "tools" / "bridge_src"
 DOTNET = shutil.which("dotnet") or r"C:\Program Files\dotnet\dotnet.exe"
 
 
 def find_csc():
-    """找 Roslyn 的 csc.dll。优先用 dotnet --list-sdks 里最新的。"""
-    r = subprocess.run([DOTNET, "--list-sdks"], capture_output=True, text=True)
-    if r.returncode != 0:
-        raise SystemExit("找不到 dotnet SDK")
-    lines = [l for l in r.stdout.splitlines() if l.strip()]
-    if not lines:
-        raise SystemExit("dotnet 没有列出 SDK")
-    ver, _, base = lines[-1].partition(" [")
-    base = base.rstrip("]")
-    csc = pathlib.Path(base) / ver / "Roslyn" / "bincore" / "csc.dll"
-    if not csc.exists():
-        raise SystemExit("找不到 csc.dll: %s" % csc)
-    return str(csc)
+    result = subprocess.run([DOTNET, "--list-sdks"], capture_output=True, text=True)
+    if result.returncode:
+        raise RuntimeError("找不到 dotnet SDK: " + result.stderr.strip())
+    for line in reversed(result.stdout.splitlines()):
+        version, separator, base = line.strip().partition(" [")
+        if not separator:
+            continue
+        csc = Path(base.rstrip("]")) / version / "Roslyn" / "bincore" / "csc.dll"
+        if csc.is_file():
+            return csc
+    raise RuntimeError("dotnet SDK 中找不到 Roslyn csc.dll")
+
+
+def build(generation="1", output=OUTPUT):
+    refs = ROOT / "game_data" / ("mv" + str(generation)) / ".mono" / "assemblies" / "Release"
+    if not refs.is_dir():
+        raise ValueError("缺少游戏程序集目录: %s（先解包对应代的原版 PCK）" % refs)
+    sources = sorted(SOURCE_DIR.glob("*.cs"))
+    if not sources:
+        raise ValueError("找不到桥接源码: " + str(SOURCE_DIR))
+    required = ("mscorlib.dll", "System.dll", "System.Core.dll", "netstandard.dll", "GodotSharp.dll")
+    missing = [name for name in required if not (refs / name).is_file()]
+    if missing:
+        raise ValueError("游戏参考程序集不完整: " + ", ".join(missing))
+
+    output = Path(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp_name = tempfile.mkstemp(suffix=".dll", dir=output.parent)
+    os.close(fd)
+    temporary = Path(temp_name)
+    try:
+        command = [str(DOTNET), str(find_csc()), "/nologo", "/target:library", "/unsafe+",
+                   "/nostdlib+", "/out:" + str(temporary), "/debug-", "/langversion:7.3"]
+        command.extend("/r:" + str(refs / name) for name in required)
+        command.extend(str(source) for source in sources)
+        result = subprocess.run(command, capture_output=True, text=True)
+        if result.stdout.strip():
+            print(result.stdout[-3000:])
+        if result.returncode:
+            raise RuntimeError(result.stderr[-3000:] or "C# 编译失败")
+        os.replace(temporary, output)
+        print("桥接已编译:", output)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def main():
-    if not REFS.exists():
-        raise SystemExit("缺少游戏程序集目录: %s（请先解包 pck 到 mv1/）" % REFS)
-    srcs = glob.glob(str(SRC))
-    if not srcs:
-        raise SystemExit("找不到源码: %s" % SRC)
-
-    OUT.parent.mkdir(exist_ok=True)
-    args = [DOTNET, find_csc(), "/nologo", "/target:library", "/unsafe+", "/nostdlib+",
-            "/out:" + str(OUT), "/debug-", "/langversion:7.3"]
-
-    for n in ("mscorlib.dll", "System.dll", "System.Core.dll",
-              "netstandard.dll", "GodotSharp.dll"):
-        p = REFS / n
-        if not p.exists():
-            print("MISSING", n)
-            sys.exit(1)
-        args.append("/r:" + str(p))
-
-    args.extend(srcs)
-    r = subprocess.run(args, capture_output=True, text=True)
-    print("exit", r.returncode)
-    if r.stdout.strip():
-        print(r.stdout[-3000:])
-    if r.stderr.strip():
-        print(r.stderr[-3000:])
-    sys.exit(r.returncode)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--generation", choices=("1", "2"), default="1",
+                        help="选取游戏原生参考程序集版本（默认 1）")
+    parser.add_argument("--output", type=Path, default=OUTPUT)
+    args = parser.parse_args()
+    try:
+        build(args.generation, args.output)
+    except (OSError, ValueError, RuntimeError) as exc:
+        parser.exit(1, "编译失败: %s\n" % exc)
 
 
 if __name__ == "__main__":

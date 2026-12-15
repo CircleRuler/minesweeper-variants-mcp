@@ -7,16 +7,15 @@
   1. get_board 给出的 grid + clues（玩家视角）
   2. 游戏的反馈：踩雷 => 推理错；flag 返回 not_a_mine => 推理错
 """
+
 import json
 import os
+import pathlib
 import subprocess
 import sys
 import time
 
-import pathlib
-
 REPO = pathlib.Path(__file__).resolve().parent.parent
-
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "mcp"))
 sys.path.insert(0, str(REPO / "solvers"))
@@ -24,7 +23,6 @@ from launcher import launch
 from wsolve import solve
 
 GAME = os.environ.get("AIBRIDGE_GAME_DIR", r"C:\Program Files (x86)\Steam\steamapps\common\14 Minesweeper Variants")
-
 
 class Mcp:
     def __init__(self):
@@ -56,7 +54,6 @@ class Mcp:
             s["err"] += 1
         return out
 
-
 def show(board, title=""):
     g = board.get("grid", [])
     cl = board.get("clues") or {}
@@ -67,7 +64,6 @@ def show(board, title=""):
             k = f"{x},{y}"
             cells.append(cl[k].replace("|", "/") if (ch in "TSR" and k in cl) else ch)
         print("    " + " | ".join(f"{c:>5s}" for c in cells), flush=True)
-
 
 def main():
     p, n, ok = launch(GAME)
@@ -143,7 +139,6 @@ def main():
             print(f"  {k:14s} {v['n']:>4} 次  错误 {v['err']}", flush=True)
         m.p.kill()
         p.kill()
-
 
 if __name__ == "__main__":
     main()

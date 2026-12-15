@@ -21,8 +21,21 @@ namespace AIBridgeNS
     ///  4. Boot 里的任何异常都不能外抛，否则整个游戏启动失败。
     public static class Bridge
     {
-        public const int Port = 18765;
-        static readonly string LogPath = @"F:\WorkSpace\_bridge\bridge.log";
+        public static readonly int Port = ReadPort();
+        static readonly string LogPath = GetLogPath();
+
+        static int ReadPort()
+        {
+            var value = System.Environment.GetEnvironmentVariable("AIBRIDGE_PORT");
+            int port;
+            return int.TryParse(value, out port) && port > 0 && port <= 65535 ? port : 18765;
+        }
+
+        static string GetLogPath()
+        {
+            try { return System.IO.Path.Combine(System.IO.Path.GetDirectoryName(typeof(Bridge).Assembly.Location), "bridge.log"); }
+            catch { return "bridge.log"; }
+        }
 
         static TcpListener _listener;
         static bool _started;
@@ -31,6 +44,18 @@ namespace AIBridgeNS
         static readonly Dictionary<int, string> _resps = new Dictionary<int, string>();
         static readonly object _lock = new object();
         static int _seq;
+        static int _mainThreadId;
+        static readonly HashSet<int> _waiting = new HashSet<int>();
+
+        // A round is identified by its grid, puzzle and state array. Native Restart replaces
+        // the state array, so a replay of the same puzzle is still a new round.
+        static readonly string _sessionId = Guid.NewGuid().ToString("N");
+        static long _roundSeq;
+        static object _roundGrid;
+        static object _roundState;
+        static string _roundPuzzle;
+        static string _roundId;
+        static bool _roundSettled;
 
         public static void Log(string s)
         {
@@ -61,19 +86,25 @@ namespace AIBridgeNS
         {
             try
             {
+                _mainThreadId = Thread.CurrentThread.ManagedThreadId;
+                CacheRoot();
+                RegisterPump();
                 if (_started) return;
-                _started = true;
                 Log("Boot start");
                 _listener = new TcpListener(IPAddress.Loopback, Port);
                 _listener.Server.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
                 _listener.Start();
                 Log("listening " + Port);
-                CacheRoot();
-                RegisterPump();
                 var t = new Thread(AcceptLoop) { IsBackground = true, Name = "AIBridgeAccept" };
                 t.Start();
+                _started = true;
             }
-            catch (Exception e) { Log("BOOT EX " + e.GetType().Name + ": " + e.Message); }
+            catch (Exception e)
+            {
+                try { _listener?.Stop(); } catch { }
+                _started = false;
+                Log("BOOT EX " + e.GetType().Name + ": " + e.Message);
+            }
         }
 
         // 不用 lambda、不用嵌套类：Cecil 合并时这两类都容易出问题。
@@ -102,23 +133,45 @@ namespace AIBridgeNS
             Serve(c);
         }
 
+        // One newline-terminated UTF-8 request per connection. TCP may split a line
+        // anywhere, including inside a multi-byte character; decode only after the LF.
+        static string ReadRequest(Stream stream)
+        {
+            using (var bytes = new MemoryStream())
+            {
+                while (bytes.Length <= (1 << 20))
+                {
+                    int value = stream.ReadByte();
+                    if (value < 0)
+                    {
+                        if (bytes.Length == 0) return null; // readiness probe
+                        throw new InvalidDataException("request must end with newline");
+                    }
+                    if (value == '\n') return new UTF8Encoding(false, true).GetString(bytes.ToArray()).Trim();
+                    bytes.WriteByte((byte)value);
+                }
+                throw new InvalidDataException("request exceeds 1 MiB");
+            }
+        }
+
         static void Serve(TcpClient client)
         {
             var lines = new List<string>();
             try
             {
                 var stream = client.GetStream();
-                var buf = new byte[1 << 20];
                 stream.ReadTimeout = 20000;
                 stream.WriteTimeout = 20000;
-                var n = stream.Read(buf, 0, buf.Length);
-                if (n <= 0) { client.Close(); return; }
-
-                var req = Encoding.UTF8.GetString(buf, 0, n).Trim();
-                lines.Add("req=" + req);
-
                 string resp;
-                try { resp = Cmd(req); }
+                try
+                {
+                    var req = ReadRequest(stream);
+                    if (req == null) return;
+                    lines.Add("req=" + req);
+                    // ping is a transport probe and never touches Godot. It must still
+                    // work when a native startup alert temporarily blocks the frame loop.
+                    resp = req == "ping" ? "pong\n" : RunOnMain(req);
+                }
                 catch (Exception e) { resp = "ERR " + e.GetType().Name + ": " + e.Message + "\n"; }
 
                 lines.Add("respLen=" + resp.Length);
@@ -127,10 +180,7 @@ namespace AIBridgeNS
                 stream.Flush();
                 lines.Add("written");
             }
-            catch (Exception e)
-            {
-                lines.Add("EX " + e.GetType().Name + ": " + e.Message);
-            }
+            catch (Exception e) { lines.Add("EX " + e.GetType().Name + ": " + e.Message); }
             finally
             {
                 Dump(lines);
@@ -143,45 +193,69 @@ namespace AIBridgeNS
             try { System.IO.File.AppendAllText(LogPath, "  [serve] " + string.Join(" | ", lines) + "\n"); } catch { }
         }
 
-        static string RunOnMain(string req)
+        static string RunOnMain(string req, int timeoutMs = 12000)
         {
-            // 主线程泵：由注入到游戏 Menu._Process / Player._Process 的桩驱动。
-            // 之前它不跑是因为原生 Alert 阻塞了主循环，并非注入失败。
-            int id;
-            lock (_lock) { id = ++_seq; _reqs.Enqueue(id + "\u0001" + req); }
-            var until = DateTime.UtcNow.AddSeconds(12);
-            while (DateTime.UtcNow < until)
+            // Only network worker threads wait. A timed-out queued request must never
+            // execute later when an alert is dismissed (especially a stale click/reset).
+            lock (_lock)
             {
-                lock (_lock)
+                int id = ++_seq;
+                _waiting.Add(id);
+                _reqs.Enqueue(id + "\u0001" + req);
+                var until = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+                try
                 {
-                    if (_resps.TryGetValue(id, out var r)) { _resps.Remove(id); return r; }
+                    while (true)
+                    {
+                        string response;
+                        if (_resps.TryGetValue(id, out response)) return response;
+                        var remaining = until - DateTime.UtcNow;
+                        if (remaining <= TimeSpan.Zero) return "ERR timeout: main thread pump not running\n";
+                        System.Threading.Monitor.Wait(_lock, remaining);
+                    }
                 }
-                Thread.Sleep(10);
+                finally
+                {
+                    _waiting.Remove(id);
+                    _resps.Remove(id);
+                }
             }
-            // 主线程没响应就退化到当前线程执行（只读命令安全）
-            return "ERR timeout: main thread pump not running\n";
         }
 
-        /// 由注入到游戏 _Ready/_Process 的桩调用，必须跑在主线程
+        /// Called by injected _Process hooks on the game thread. Process at most one
+        /// live command per frame so scene changes can complete before another request.
         public static void Pump()
         {
+            if (_mainThreadId != 0 && Thread.CurrentThread.ManagedThreadId != _mainThreadId)
+            {
+                Log("ignored pump on a non-game thread");
+                return;
+            }
             try
             {
-                while (true)
+                string req = null;
+                int id = 0;
+                lock (_lock)
                 {
-                    string item;
-                    lock (_lock)
+                    int queued = _reqs.Count;
+                    while (queued-- > 0)
                     {
-                        if (_reqs.Count == 0) return;
-                        item = _reqs.Dequeue();
+                        var item = _reqs.Dequeue();
+                        int split = item.IndexOf('\u0001');
+                        id = int.Parse(item.Substring(0, split));
+                        if (!_waiting.Contains(id)) continue;
+                        req = item.Substring(split + 1);
+                        break;
                     }
-                    var k = item.IndexOf('\u0001');
-                    var id = int.Parse(item.Substring(0, k));
-                    var req = item.Substring(k + 1);
-                    string resp;
-                    try { resp = Cmd(req); }
-                    catch (Exception e) { resp = "ERR " + e.GetType().Name + ": " + e.Message + "\n"; }
-                    lock (_lock) { _resps[id] = resp; }
+                }
+                if (req == null) return;
+                string resp;
+                try { resp = Cmd(req); }
+                catch (Exception e) { resp = "ERR " + e.GetType().Name + ": " + e.Message + "\n"; }
+                lock (_lock)
+                {
+                    if (_waiting.Contains(id)) _resps[id] = resp;
+                    System.Threading.Monitor.PulseAll(_lock);
                 }
             }
             catch (Exception e) { Log("pump EX " + e.Message); }
@@ -231,6 +305,8 @@ namespace AIBridgeNS
             if (name == "levels") return ListLevels(p.Length > 1 ? p[1] : "");
             if (name == "puzzles") return ListPuzzles(p.Length > 1 ? p[1] : "",
                                                       p.Length > 2 ? int.Parse(p[2]) : 20);
+            if (name == "setinfo") return SetInfo(p.Length > 1 ? p[1] : "",
+                                                   p.Length > 2 ? int.Parse(p[2]) : 12);
             if (name == "play") return PlayLevel(p.Length > 1 ? p[1] : "");
             if (name == "click") return ClickSafe(p);
             if (name == "clickjson") return ClickJson(string.Join(" ", p, 1, p.Length - 1));
@@ -353,7 +429,8 @@ namespace AIBridgeNS
                 if (t == null) return "ERR no tree\n";
                 var err = t.ChangeScene("res://Menu.tscn");
                 sb.Append("ChangeScene=").Append(err).Append('\n');
-                Thread.Sleep(1200);
+                InvalidateRound();
+                sb.Append("note=scene change requested; poll scene/view on subsequent frames\n");
                 var cs = t.CurrentScene;
                 sb.Append("now=").Append(cs == null ? "null" : cs.GetName()).Append('\n');
             }
@@ -622,6 +699,8 @@ namespace AIBridgeNS
             var fp = ty.GetProperty("FileName");
             if (fp != null) sb.Append("id=").Append(fp.GetValue(grid)).Append('\n');
 
+            ObserveRound(grid);
+            sb.Append("round_id=").Append(_roundId).Append('\n');
             int w = sw, h = sh;
             sb.Append("size=").Append(w).Append('x').Append(h).Append('\n');
 
@@ -838,6 +917,53 @@ namespace AIBridgeNS
 
         // ---- 关卡导航 ----
 
+        /// 诊断：打印某个集合键下的实际 puzzle 列表（前 N 个）。
+        /// 用于排查「集合键找到了，但取出来的 ID 是别的变体」这类问题。
+        static string SetInfo(string setName, int limit)
+        {
+            var sb = new StringBuilder();
+            try
+            {
+                var lm = FindType("LevelManager");
+                var prop = lm?.GetProperty("LevelSets",
+                    BindingFlags.Public | BindingFlags.Static | BindingFlags.NonPublic);
+                var dict = prop?.GetValue(null, null) as System.Collections.IDictionary;
+                if (dict == null) return "ERR no LevelSets\n";
+
+                var keys = new object[dict.Count];
+                dict.Keys.CopyTo(keys, 0);
+
+                object target = null;
+                string foundKey = null;
+                foreach (var k in keys)
+                {
+                    if ((k as string) == setName) { target = dict[k]; foundKey = k as string; break; }
+                }
+                if (target == null)
+                {
+                    sb.Append("ERR key not found: ").Append(setName).Append('\n');
+                    return sb.ToString();
+                }
+                sb.Append("key=").Append(foundKey).Append('\n');
+                sb.Append("type=").Append(target.GetType().FullName).Append('\n');
+
+                var plist = target.GetType().GetProperty("Puzzles")?.GetValue(target)
+                            as System.Collections.IList;
+                if (plist == null) return sb.Append("ERR no Puzzles\n").ToString();
+                sb.Append("count=").Append(plist.Count).Append('\n');
+
+                int n = 0;
+                for (int i = 0; i < plist.Count && n < limit; i++)
+                {
+                    var nm = plist[i]?.GetType().GetProperty("Name")?.GetValue(plist[i]) as string;
+                    sb.Append("  [").Append(i).Append("] ").Append(nm ?? "null").Append('\n');
+                    n++;
+                }
+            }
+            catch (Exception e) { sb.Append("EX ").Append(e.Message).Append('\n'); }
+            return sb.ToString();
+        }
+
         /// 列出某个集合下的具体关卡 ID（用于按 ID 精确进入，便于测试换盘面）。
         static string ListPuzzles(string filter, int limit)
         {
@@ -957,6 +1083,7 @@ namespace AIBridgeNS
                     {
                         var ok = sm.Invoke(player, new object[] { id });
                         sb.Append("select=").Append(ok).Append('\n');
+                        if (ok is bool selected && selected) InvalidateRound();
                         return sb.Append(DumpView()).ToString();
                     }
                 }
@@ -965,6 +1092,7 @@ namespace AIBridgeNS
                 var pm = menu.GetType().GetMethod("Play", new[] { typeof(string) });
                 if (pm == null) return sb.Append("ERR Menu.Play not found\n").ToString();
                 pm.Invoke(menu, new object[] { id });
+                InvalidateRound();
                 sb.Append("played ").Append(id).Append('\n');
             }
             catch (Exception e)
@@ -975,18 +1103,7 @@ namespace AIBridgeNS
             return sb.ToString();
         }
 
-        /// 轮询等待某节点出现（跨场景切换）
-        static Node WaitFor(string name, int ms)
-        {
-            var until = DateTime.UtcNow.AddMilliseconds(ms);
-            while (DateTime.UtcNow < until)
-            {
-                var n = FindByName(Root, name);
-                if (n != null) return n;
-                Thread.Sleep(100);
-            }
-            return null;
-        }
+        // Scene readiness is polled by the MCP client, never by blocking the game thread.
 
         static string ReturnToMenu()
         {
@@ -997,6 +1114,7 @@ namespace AIBridgeNS
             var m = player.GetType().GetMethod("ExitToMenu", Type.EmptyTypes);
             if (m == null) return "ERR ExitToMenu not found\n";
             m.Invoke(player, null);
+            InvalidateRound();
             return "ok\n";
         }
 
@@ -1154,42 +1272,34 @@ namespace AIBridgeNS
             }
         }
 
-        /// 把棋盘重置为该关的初始状态（等价于游戏里按“重来”）
+        /// Use the game's Restart to preserve its save-state and FragileStar semantics.
         static string ResetBoard()
         {
-            var grid = GetGrid();
-            if (grid == null) return "ERR no grid\n";
-            var ty = grid.GetType();
-            var solver = ty.GetProperty("Solver")?.GetValue(grid);
-            if (solver == null) return "ERR no solver\n";
+            var grid = GetGridReady();
+            if (grid == null) return "ERR no grid/solver\n";
+            var player = GetPlayer();
+            if (player == null) return "ERR no player\n";
             try
             {
-                // 1 代 GetInitialState() 无参；2 代 GetInitialState(string[,] problem, bool ...)
-                var gis = PickSolverMethod(solver, "GetInitialState", grid);
-                if (gis == null) return "ERR no GetInitialState\n";
-                var ps = gis.GetParameters();
-                var problemObj = ty.GetProperty("Problem")?.GetValue(grid);
-                var args = new object[ps.Length];
-                for (int i = 0; i < ps.Length; i++)
-                {
-                    var pt = ps[i].ParameterType;
-                    var nm = (ps[i].Name ?? "").ToLowerInvariant();
-                    if (pt == typeof(bool)) args[i] = false;
-                    else if (pt == typeof(int)) args[i] = 0;
-                    else if (nm.Contains("problem") || nm.Contains("raw")) args[i] = problemObj;
-                    else if (pt.IsArray) args[i] = problemObj;
-                    else args[i] = ps[i].HasDefaultValue ? ps[i].DefaultValue : null;
-                }
-                var init = gis.Invoke(solver, args);
-                if (init == null) return "ERR GetInitialState null\n";
-                ty.GetProperty("State").SetValue(grid, init);
-                var pl = GetPlayer();
-                var um = pl?.GetType().GetMethod("UpdatePuzzleGrid", Type.EmptyTypes);
-                if (um != null) um.Invoke(pl, null);
-                // 统一返回 view 格式（玩家视角，带线索），避免上层混淆两种格式
+                // The game's message-box button hides the overlay before invoking its
+                // callback. Reset can also be called after a win, so reproduce that order
+                // before Restart to avoid leaving the win/restart dialog over a fresh board.
+                var overlay = FindAnywhere("MessageBoxOverlay") as CanvasItem;
+                if (overlay != null && overlay.Visible) overlay.Visible = false;
+
+                var restart = player.GetType().GetMethod("Restart",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                    null, Type.EmptyTypes, null);
+                if (restart == null) return "ERR no Player.Restart; state was not changed\n";
+                restart.Invoke(player, null);
+                InvalidateRound();
                 return "reset\n" + DumpView();
             }
-            catch (Exception e) { return "EX " + e.Message + "\n"; }
+            catch (Exception e)
+            {
+                var inner = e.InnerException ?? e;
+                return "EX " + inner.GetType().Name + ": " + inner.Message + "\n";
+            }
         }
 
         /// 单步提示：只给「一步」。
@@ -1223,7 +1333,7 @@ namespace AIBridgeNS
             }
             // 优先给"可翻"的格子（推进局面），没有才给雷
             if (firstSafe != null) sb.Append("safe=").Append(firstSafe).Append('\n');
-            if (firstMine != null) sb.Append("mines=").Append(firstMine).Append('\n');
+            else if (firstMine != null) sb.Append("mines=").Append(firstMine).Append('\n');
             sb.Append("note=只给一步；完整可推集合请用 get_hint\n");
             return sb.ToString();
         }
@@ -1314,15 +1424,19 @@ namespace AIBridgeNS
                 sb.Append("safe=").Append(string.Join(" ", reveal.ToArray())).Append('\n');
                 sb.Append("mines=").Append(string.Join(" ", mines.ToArray())).Append('\n');
 
-                // 同时给出猜测后的完整盘面，便于模型理解
+                // 同时给出猜测后的完整盘面，便于模型理解。
+                // 注意变量语义：上面 w = GetLength(0) = 行数，h = GetLength(1) = 列数。
+                // 早期这里把二者当「宽/高」用，非正方形盘面（如 [2#] 的 5x10）
+                // 会打印成转置形状，看不出来但会误导。
                 if (copy is char[,] cgrid) PrintArr(cgrid, sb);
                 else
                 {
                     var sgrid = (string[,])copy;
-                    for (int y = 0; y < h; y++)
+                    int rows = w, cols = h;      // 行 = GetLength(0)
+                    for (int r = 0; r < rows; r++)
                     {
                         sb.Append("  ");
-                        for (int x = 0; x < w; x++) sb.Append(sgrid[x, y]);
+                        for (int c = 0; c < cols; c++) sb.Append(sgrid[r, c]);
                         sb.Append('\n');
                     }
                 }
@@ -1575,6 +1689,10 @@ namespace AIBridgeNS
                 var state = ty.GetProperty("State")?.GetValue(grid);
                 if (state == null) return "ERR no state\n";
 
+                ObserveRound(grid);
+                if (IsBoardFinished(grid))
+                    return "CanAutoFinish=True\n" + FinishLevel();
+
                 // 先问游戏能不能自动完成
                 var can = solver.GetType().GetMethod("CanAutoFinish");
                 if (can == null) return "ERR no CanAutoFinish\n";
@@ -1592,6 +1710,9 @@ namespace AIBridgeNS
                     BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
                 if (tf == null) return sb.Append("ERR no TryAutoFinish\n").ToString();
                 tf.Invoke(player, null);
+                ObserveRound(grid);
+                // Native TryAutoFinish calls Win itself; do not settle a second time.
+                if (IsBoardFinished(grid)) _roundSettled = true;
                 sb.Append("TryAutoFinish invoked\n");
             }
             catch (Exception e)
@@ -1806,6 +1927,47 @@ namespace AIBridgeNS
             return sb.ToString();
         }
 
+        static void InvalidateRound()
+        {
+            _roundGrid = null;
+            _roundState = null;
+            _roundPuzzle = null;
+            _roundId = null;
+            _roundSettled = false;
+        }
+
+        static void ObserveRound(object grid)
+        {
+            var type = grid.GetType();
+            var state = type.GetProperty("State")?.GetValue(grid);
+            var puzzle = type.GetProperty("FileName")?.GetValue(grid) as string;
+            if (!ReferenceEquals(grid, _roundGrid) || !ReferenceEquals(state, _roundState)
+                || puzzle != _roundPuzzle)
+            {
+                _roundGrid = grid;
+                _roundState = state;
+                _roundPuzzle = puzzle;
+                _roundId = _sessionId + "-" + (++_roundSeq);
+                _roundSettled = false;
+            }
+        }
+
+        static bool IsBoardFinished(object grid)
+        {
+            var type = grid.GetType();
+            var solver = type.GetProperty("Solver")?.GetValue(grid);
+            var state = type.GetProperty("State")?.GetValue(grid);
+            if (solver == null || state == null) throw new InvalidOperationException("no solver/state");
+            foreach (var method in solver.GetType().GetMethods())
+            {
+                if (method.Name != "IsFinished") continue;
+                var ps = method.GetParameters();
+                if (ps.Length == 1 && ps[0].ParameterType.IsInstanceOfType(state))
+                    return (bool)method.Invoke(solver, new[] { state });
+            }
+            throw new MissingMethodException("no matching IsFinished");
+        }
+
         static string FinishLevel()
         {
             var sb = new StringBuilder();
@@ -1815,28 +1977,16 @@ namespace AIBridgeNS
                 var player = GetPlayer();
                 if (grid == null) return "ERR no grid\n";
                 if (player == null) return "ERR no player\n";
-                var ty = grid.GetType();
-                var solver = ty.GetProperty("Solver")?.GetValue(grid);
-                if (solver == null) return "ERR no solver\n";
-                var stateObj = ty.GetProperty("State")?.GetValue(grid);
-                if (stateObj == null) return "ERR no state\n";
-
-                // IsFinished 的参数类型随版本不同
-                MethodInfo isFin = null;
-                foreach (var m in solver.GetType().GetMethods())
-                {
-                    if (m.Name != "IsFinished") continue;
-                    var ps = m.GetParameters();
-                    if (ps.Length == 1 && ps[0].ParameterType.IsInstanceOfType(stateObj)) { isFin = m; break; }
-                }
-                if (isFin == null) return "ERR no IsFinished\n";
-                var done = (bool)isFin.Invoke(solver, new[] { stateObj });
+                ObserveRound(grid);
+                bool done = IsBoardFinished(grid);
                 sb.Append("IsFinished=").Append(done).Append('\n');
                 if (!done) return sb.ToString();
+                if (_roundSettled) return sb.Append("already-settled\n").ToString();
 
                 var win = player.GetType().GetMethod("Win", Type.EmptyTypes);
                 if (win == null) return sb.Append("ERR no Win\n").ToString();
                 win.Invoke(player, null);
+                _roundSettled = true;
                 sb.Append("Win() invoked -> 结算已记录\n");
             }
             catch (Exception e)
@@ -1862,6 +2012,7 @@ namespace AIBridgeNS
                     if (tree0 != null)
                     {
                         tree0.ChangeScene("res://Menu.tscn");
+                        InvalidateRound();
                         sb.Append("回到菜单…\n");
                     }
                     return sb.Append("ERR 请先回到菜单再调用\n").ToString();
@@ -1869,6 +2020,7 @@ namespace AIBridgeNS
                 var pm = menu.GetType().GetMethod("Play", new[] { typeof(string) });
                 if (pm == null) return "ERR no Menu.Play\n";
                 pm.Invoke(menu, new object[] { setName });
+                InvalidateRound();
                 sb.Append("Menu.Play(").Append(setName).Append(") 已调用\n");
             }
             catch (Exception e)
@@ -2085,6 +2237,7 @@ namespace AIBridgeNS
                 var tree = Engine.GetMainLoop() as SceneTree;
                 if (tree == null) return sb.Append("ERR no tree\n").ToString();
                 sb.Append("ChangeScene=").Append(tree.ChangeScene("res://Player.tscn")).Append('\n');
+                InvalidateRound();
                 sb.Append("now=").Append(tree.CurrentScene?.GetName() ?? "null").Append('\n');
                 sb.Append("note=场景切换后请轮询 view 直到 Solver 就绪\n");
             }
@@ -2113,23 +2266,26 @@ namespace AIBridgeNS
             if (raw == null) return "ERR 找不到答案盘面\n";
 
             sb.Append(src).Append("（含完整答案）:\n");
+            // 注意：数组是 [行, 列]，所以 GetLength(0)=行数、GetLength(1)=列数。
+            // 早期把二者当「宽/高」用，非正方形盘面（[2E]/[2L] 的 5x10 等）
+            // 会打印成转置形状，数雷数时容易多算。
             if (raw is char[,] c)
             {
-                int w = c.GetLength(0), h = c.GetLength(1);
-                for (int y = 0; y < h; y++)
+                int rows = c.GetLength(0), cols = c.GetLength(1);
+                for (int r = 0; r < rows; r++)
                 {
                     sb.Append("  ");
-                    for (int x = 0; x < w; x++) sb.Append(c[x, y]);
+                    for (int cc = 0; cc < cols; cc++) sb.Append(c[r, cc]);
                     sb.Append('\n');
                 }
             }
             else if (raw is string[,] s)
             {
-                int w = s.GetLength(0), h = s.GetLength(1);
-                for (int y = 0; y < h; y++)
+                int rows = s.GetLength(0), cols = s.GetLength(1);
+                for (int r = 0; r < rows; r++)
                 {
                     sb.Append("  ");
-                    for (int x = 0; x < w; x++) sb.Append(s[x, y]).Append(' ');
+                    for (int cc = 0; cc < cols; cc++) sb.Append(s[r, cc]).Append(' ');
                     sb.Append('\n');
                 }
             }

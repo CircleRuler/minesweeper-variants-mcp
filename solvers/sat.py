@@ -66,6 +66,15 @@ class SAT:
         heapq.heappush(self.heap, (0.0, self.n))
         return self.n
 
+    def set_phase(self, var, val):
+        """预设分支相位（只影响搜索顺序，不构成约束）。
+
+        用途：先用便宜的近似法（如 CEGAR）拿到一个接近正确的解，
+        再把它的取值设成相位，让 CDCL 首次分支就朝这个方向走。
+        这不会影响正确性 —— 相位只是「优先试哪个值」的提示。
+        """
+        self.phase[var] = 1 if val else -1
+
     def lit_val(self, lit):
         v = self.val[lit >> 1]
         if v == 0:
@@ -84,19 +93,35 @@ class SAT:
         self.trail.append(lit)
 
     def add_clause(self, lits):
+        """添加永久子句；允许在多次 solve() 之间增量调用。"""
         if not self.ok:
             return False
+        # 假设查询的赋值不是永久事实，简化新子句前必须先回到根层。
+        self.cancel_until(0)
+        raw = []
+        seen = set()
+        for lit in lits:
+            if (lit ^ 1) in seen:
+                return True                      # XOR 1 才是此编码的取反
+            if lit not in seen:
+                seen.add(lit)
+                raw.append(lit)
+
+        # 根层赋值已经是原公式的推论，可安全用于化简。尤其要移除已为假
+        # 的 watched literal：旧赋值已经传播过，不会为新 watch 再触发一次。
         out = []
-        s = set()
-        for l in lits:
-            if (-l) in s:
-                return True                      # 恒真子句，直接丢掉
-            if l not in s:
-                s.add(l)
-                out.append(l)
+        for lit in raw:
+            value = self.lit_val(lit)
+            if value == 1:
+                return True
+            if value == 0:
+                out.append(lit)
+        self.model = None
         if not out:
             self.ok = False
             return False
+        # 下一次 solve() 必须处理新单元；保留已有根层赋值和学习子句。
+        self._ready = False
         if len(out) == 1:
             self.units.append(out[0])
             return True

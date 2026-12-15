@@ -7,14 +7,18 @@ using Mono.Cecil.Cil;
 /// 注入策略（不合并类型，避免 IL 重写导致 InvalidProgramException）：
 ///   - 给 Startup 加静态字段 AIBridgePump : Action
 ///   - Startup._Ready / Menu._Ready 开头：Assembly.LoadFrom(bridge.dll) → Bridge.Boot()
-///   - Menu._Process / Player._Process 开头：if (Startup.AIBridgePump != null) Startup.AIBridgePump();
-/// 桥接 DLL 作为独立文件放在游戏目录，运行期由 Assembly.LoadFrom 加载。
+///   - Startup._Process / Menu._Process / Player._Process 开头：if (Startup.AIBridgePump != null) Startup.AIBridgePump();
+/// 桥接 DLL 放在游戏 exe 旁；加载路径运行时由 Godot.OS.GetExecutablePath() 推导，与工作目录无关。
 class Program
 {
     static void Main(string[] args)
     {
+        if (args.Length != 3)
+            throw new ArgumentException("usage: aiinject <original.dll> <bridge-filename> <output.dll>");
+        if (Path.GetFileName(args[1]) != args[1] || string.IsNullOrWhiteSpace(args[1]))
+            throw new ArgumentException("bridge must be a filename beside the game executable");
         var gamePath = args[0];
-        var dllOnDisk = args[1];
+        var bridgeName = args[1];
         var outPath = args[2];
 
         var resolver = new DefaultAssemblyResolver();
@@ -46,7 +50,19 @@ class Program
         invokeMi.Parameters.Add(new ParameterDefinition("parameters", ParameterAttributes.None, objArr));
         var invokeAct = new MethodReference("Invoke", voidType, actionType) { HasThis = true };
 
+        var godot = gm.AssemblyReferences.First(a => a.Name == "GodotSharp");
+        var osType = new TypeReference("Godot", "OS", gm, godot);
+        var pathType = new TypeReference("System.IO", "Path", gm, mscore);
+        var getExecutable = new MethodReference("GetExecutablePath", strType, osType) { HasThis = false };
+        var getDirectory = new MethodReference("GetDirectoryName", strType, pathType) { HasThis = false };
+        getDirectory.Parameters.Add(new ParameterDefinition(strType));
+        var combine = new MethodReference("Combine", strType, pathType) { HasThis = false };
+        combine.Parameters.Add(new ParameterDefinition(strType));
+        combine.Parameters.Add(new ParameterDefinition(strType));
+
         var startup = gm.Types.First(t => t.Name == "Startup");
+        if (startup.Fields.Any(f => f.Name == "AIBridgePump"))
+            throw new InvalidOperationException("assembly already injected; rebuild from the original DLL");
         var pumpField = new FieldDefinition("AIBridgePump",
             FieldAttributes.Public | FieldAttributes.Static, actionType);
         startup.Fields.Add(pumpField);
@@ -62,7 +78,10 @@ class Program
             var first = ready.Body.Instructions.First();
             void Emit(Instruction i) => il.InsertBefore(first, i);
 
-            Emit(il.Create(OpCodes.Ldstr, dllOnDisk));
+            Emit(il.Create(OpCodes.Call, getExecutable));
+            Emit(il.Create(OpCodes.Call, getDirectory));
+            Emit(il.Create(OpCodes.Ldstr, bridgeName));
+            Emit(il.Create(OpCodes.Call, combine));
             Emit(il.Create(OpCodes.Call, loadFrom));
             Emit(il.Create(OpCodes.Ldstr, "AIBridgeNS.Bridge"));
             Emit(il.Create(OpCodes.Callvirt, getType));
@@ -78,7 +97,7 @@ class Program
             Console.WriteLine("boot -> " + tn + "._Ready");
         }
 
-        foreach (var tn in new[] { "Menu", "Player" })
+        foreach (var tn in new[] { "Startup", "Menu", "Player" })
         {
             var t = gm.Types.FirstOrDefault(x => x.Name == tn);
             var proc = t?.Methods.FirstOrDefault(x => x.Name == "_Process");

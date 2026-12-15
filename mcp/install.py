@@ -1,106 +1,75 @@
 #!/usr/bin/env python3
-"""一键安装 AIBridge 到游戏目录。
-
-它会：
-  1. 复制一份游戏到目标目录（默认 ./deploy），不动 Steam 原文件
-  2. 打包带有注入钩子的游戏程序集
-  3. 放入 AIBridge.dll
-
-依赖：已构建好的 work/injected2.dll 与 work/AIBridge.dll
-"""
-
+"""复制完整的 1/2 代游戏到独立目录并安装桥接，不修改源游戏。"""
+import argparse
 import os
+from pathlib import Path
 import shutil
-import struct
-import sys
-import hashlib
+import secrets
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+from patch_game import prepare_patch
 
-GAME = os.environ.get("AIBRIDGE_GAME_DIR", r"C:\Program Files (x86)\Steam\steamapps\common\14 Minesweeper Variants")
-VANILLA_PCK = os.path.join(ROOT, "work", "vanilla.pck")
-INJECTED_DLL = os.path.join(ROOT, "work", "injected2.dll")
-BRIDGE_DLL = os.path.join(ROOT, "work", "AIBridge.dll")
-OUT_DIR = os.path.join(ROOT, "deploy")
-
-TARGET = "res://.mono/assemblies/Release/Minesweeper Variants.dll"
+ROOT = Path(__file__).resolve().parent.parent
+GAME = Path(r"C:\Program Files (x86)\Steam\steamapps\common\14 Minesweeper Variants")
+OUT_DIR = ROOT / "game_data" / "deploy"
+APP_IDS = {"1": "1865060", "2": "2631960"}
 
 
-def read_pck(path):
-    with open(path, "rb") as f:
-        data = f.read()
-    assert data[:4] == b"GDPC", data[:4]
-    cnt = struct.unpack_from("<I", data, 84)[0]
-    off = 88
-    ents = []
-    for _ in range(cnt):
-        plen = struct.unpack_from("<I", data, off)[0]; off += 4
-        p = data[off:off + plen].decode("utf-8").rstrip("\x00"); off += plen
-        o, s = struct.unpack_from("<QQ", data, off); off += 16
-        md5 = data[off:off + 16]; off += 16
-        ents.append([p, data[o:o + s], md5])
-    return data, ents
-
-
-def build_pck(header, ents, align=16):
-    def pathblob(p):
-        pb = p.encode("utf-8")
-        pad = (-len(pb)) % 4
-        return struct.pack("<I", len(pb) + pad) + pb + b"\x00" * pad
-
-    dirlen = sum(len(pathblob(p)) + 32 for p, b, m in ents)
-    cur = 88 + dirlen
-    offs = []
-    for p, b, m in ents:
-        cur += (-cur) % align
-        offs.append(cur)
-        cur += len(b)
-
-    out = bytearray(header)
-    out += struct.pack("<I", len(ents))
-    for (p, b, m), o in zip(ents, offs):
-        out += pathblob(p)
-        out += struct.pack("<Q", o) + struct.pack("<Q", len(b)) + m
-    for (p, b, m), o in zip(ents, offs):
-        out += b"\x00" * (o - len(out))
-        out += b
-    return bytes(out)
+def install(game_dir=GAME, out_dir=OUT_DIR, pck_path=None):
+    source, target = Path(game_dir).resolve(), Path(out_dir).resolve()
+    if not source.is_dir() or not (source / "MineVar.exe").is_file():
+        raise ValueError("缺少源游戏 MineVar.exe: " + str(source))
+    if source == target or source in target.parents or target in source.parents:
+        raise ValueError("独立副本目录不能与源游戏重叠")
+    if target.exists() and (not target.is_dir() or any(target.iterdir())):
+        raise ValueError("目标目录非空；请选择新目录，或用 patch_game.py 更新现有副本: " + str(target))
+    plan = prepare_patch(pck_path or source / "MineVar.pck")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    # Python 3.15 的 mkdtemp 在 Windows 用 owner-only DACL。此目录最后会
+    # 原子重命名为游戏副本，所以用普通 mkdir 继承目标父目录的访问权限。
+    for _ in range(10):
+        staging = target.parent / (".aibridge-install-" + secrets.token_hex(16))
+        try:
+            staging.mkdir(mode=0o777)
+            break
+        except FileExistsError:
+            continue
+    else:
+        raise FileExistsError("无法创建唯一安装暂存目录: " + str(target.parent))
+    try:
+        # 包括 Godot Mono 运行时目录与 licenses，保留全部额外依赖。
+        shutil.copytree(source, staging, dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns("MineVar.pck", "AIBridge.dll"))
+        (staging / "MineVar.pck").write_bytes(plan["patched"])
+        (staging / "AIBridge.dll").write_bytes(plan["bridge"])
+        (staging / "steam_appid.txt").write_text(APP_IDS[plan["generation"]], encoding="ascii")
+        had_empty_target = target.exists()
+        if had_empty_target:
+            target.rmdir()  # 只允许已经预检为空的目录。
+        try:
+            os.replace(staging, target)
+        except BaseException:
+            if had_empty_target:
+                target.mkdir(exist_ok=True)
+            raise
+    finally:
+        # 暂存路径由固定前缀和随机十六进制名组成，且必须仍位于目标父目录。
+        if staging.exists() and staging.resolve().parent == target.parent:
+            shutil.rmtree(staging)
+    return target
 
 
 def main():
-    for f in (VANILLA_PCK, INJECTED_DLL, BRIDGE_DLL):
-        if not os.path.exists(f):
-            raise SystemExit("缺少文件: " + f)
-
-    os.makedirs(OUT_DIR, exist_ok=True)
-
-    # 1) 复制游戏可执行文件与依赖
-    for name in ("MineVar.exe", "csugar.dll", "steam_api64.dll"):
-        shutil.copy2(os.path.join(GAME, name), os.path.join(OUT_DIR, name))
-    with open(os.path.join(OUT_DIR, "steam_appid.txt"), "w") as f:
-        f.write("1865060")
-
-    # 2) 替换 pck 里的游戏程序集
-    data, ents = read_pck(VANILLA_PCK)
-    with open(INJECTED_DLL, "rb") as f:
-        injected = f.read()
-    hit = 0
-    for e in ents:
-        if e[0] == TARGET:
-            e[1] = injected
-            e[2] = hashlib.md5(injected).digest()
-            hit += 1
-    if hit != 1:
-        raise SystemExit("没有在 pck 里找到目标程序集")
-    with open(os.path.join(OUT_DIR, "MineVar.pck"), "wb") as f:
-        f.write(build_pck(data[:84], ents))
-
-    # 3) 放入桥接 DLL（由注入的钩子用 Assembly.LoadFrom 加载）
-    shutil.copy2(BRIDGE_DLL, os.path.join(OUT_DIR, "AIBridge.dll"))
-
-    print("安装完成 ->", OUT_DIR)
-    print("接着运行: python launcher.py")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--game-dir", type=Path, default=GAME)
+    parser.add_argument("--out-dir", type=Path, default=OUT_DIR)
+    parser.add_argument("--pck", type=Path, help="可选：用原版备份包替代源目录内的 PCK")
+    args = parser.parse_args()
+    try:
+        out = install(args.game_dir, args.out_dir, args.pck)
+    except (OSError, ValueError) as exc:
+        parser.exit(1, "安装失败: %s\n" % exc)
+    print("安装完成 ->", out)
+    print('接着运行: python mcp/launcher.py "%s"' % out)
 
 
 if __name__ == "__main__":

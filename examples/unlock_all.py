@@ -4,24 +4,25 @@
 策略：纯 hint 驱动（游戏自带求解器，已修好 useMineCount 参数）。
       hint 推不动时用「全局雷数」兜底，仍不行则 autofinish。
 """
+
+import json
 import os
+import pathlib
+import subprocess
 import sys
 import time
-import pathlib
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO / 'mcp'))
+sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(REPO / "mcp"))
+sys.path.insert(0, str(REPO / "solvers"))
 from launcher import launch, bridge_cmd
 
-GAME = os.environ.get(
-    "AIBRIDGE_GAME_DIR",
-    r"C:\Program Files (x86)\Steam\steamapps\common\14 Minesweeper Variants")
+GAME = os.environ.get("AIBRIDGE_GAME_DIR", r"C:\Program Files (x86)\Steam\steamapps\common\14 Minesweeper Variants")
 
-# 14 种基础变体，每种 4 个尺寸各打 3 关
-VARIANTS = ["Q", "C", "T", "O", "D", "S", "B", "M", "L", "W", "N", "X", "P", "E"]
+VARIANTS = ["M", "L", "W", "N", "X", "P", "E"]
 SIZES = [5, 6, 7, 8]
 PER_SET = 3
-
 
 def parse_view(text):
     pid, w, h, rows = None, 0, 0, []
@@ -38,7 +39,6 @@ def parse_view(text):
             rows.append(list(ln))
     return pid, w, h, rows
 
-
 def parse_hint(text):
     safe, mines = [], []
     for ln in text.splitlines():
@@ -49,7 +49,6 @@ def parse_hint(text):
             mines = [tuple(map(int, c.split(",")))
                      for c in ln[6:].split() if "," in c]
     return safe, mines
-
 
 def play_one(setname, index):
     """打一关。返回 (结果, pid, 详情)。结果: ok / stuck / bad / skip"""
@@ -120,7 +119,6 @@ def play_one(setname, index):
         return "stuck", pid, "已翻完但 finish 失败"
     return "stuck", pid, "超轮数"
 
-
 def main():
     p, n, ok = launch(GAME)
     if not ok:
@@ -165,7 +163,6 @@ def main():
             for x in problems[:20]:
                 print("  ", x, flush=True)
         p.kill()
-
 
 if __name__ == "__main__":
     main()

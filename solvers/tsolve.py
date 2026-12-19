@@ -23,7 +23,11 @@
       其中跨簇          130.5 条 = 80%
       即绝大多数三连都横跨多个线索簇，没有「簇内独立求解再组合」的余地。
 
-  所以本求解器不用簇间组合筛选，而用「分层 + 反证」：
+  优先使用随仓 Z3：先返回数字、总数和三连能立即推出的格；
+  其余盘面用精确计数及禁止三连建模，一次反证整组候选格。
+  找到反例即排除模型中翻转的候选；仅在 UNSAT 时报告剩余确定格。
+
+  无 Z3 时沿用纯 Python SAT 和下列分层推理：
   每一层都是精确推理（宁可推不动，绝不推错），逐层加覆盖面。
 
   1) 按数字线索聚簇，簇内枚举全部合法解（含簇内三连约束）
@@ -925,6 +929,50 @@ def sat_deduce(grid, w, h, triples, total, deadline=None, assume_cap=200):
     return mines, safes
 
 
+def _native_round(z, grid, w, h, total, deadline):
+    """Prove the backbone with incremental disjunctions of opposite values."""
+    triples = all_triples(w, h)
+    built = whole_constraints(grid, w, h, triples, total)
+    if not built:
+        return set(), set()
+    cells, constraints, forced = built
+    vs = [z.Bool(f"t{i}") for i in range(len(cells))]
+    s = z.SolverFor("QF_FD")
+    for kind, mask, k in constraints:
+        lits = [v for i, v in enumerate(vs) if mask >> i & 1]
+        if kind == "num":
+            s.add(z.PbEq([(v, 1) for v in lits], k))
+        else:  # all non-singleton triples simplify to one negative clause
+            s.add(z.Or([z.Not(v) for v in lits]))
+    index = {p: i for i, p in enumerate(cells)}
+    for p in forced:
+        s.add(z.Not(vs[index[p]]))
+    def check():
+        left = deadline - time.monotonic()
+        if left <= 0:
+            return z.unknown
+        s.set(timeout=max(1, int(1000 * left)))
+        return s.check()
+    if check() != z.sat:
+        return set(), set()
+    model = s.model()
+    initial = [z.is_true(model.eval(v, model_completion=True)) for v in vs]
+    candidates = list(range(len(vs)))
+    opposite = [z.Not(v) if bit else v for v, bit in zip(vs, initial)]
+    while candidates:
+        s.add(z.Or([opposite[i] for i in candidates]))
+        outcome = check()
+        if outcome == z.unsat:
+            return ({cells[i] for i in candidates if initial[i]},
+                    {cells[i] for i in candidates if not initial[i]})
+        if outcome != z.sat:
+            break
+        model = s.model()
+        candidates = [i for i in candidates if initial[i] ==
+                      z.is_true(model.eval(vs[i], model_completion=True))]
+    return set(), set()
+
+
 def deduce_round(grid, w, h, total, triples=None, budget=6.0):
     """一轮推理，返回 (必然雷, 必然安全)。
 
@@ -979,21 +1027,31 @@ def deduce_round(grid, w, h, total, triples=None, budget=6.0):
 
 
 def solve(grid, w, h, total, max_rounds=60, budget=6.0, total_budget=None):
-    """迭代到不动点，返回 (必然雷, 必然安全)。
+    """返回当前可证明的雷和安全格；调用方翻开安全格后应传入新盘面。
 
-    推出的安全格在工作盘面里标成 '_'（不给数字），这是保守近似；
-    真实游戏翻开后会给出线索数字，下一步能拿到更多信息。
-
-    budget:       单轮上限。推不动的盘面一轮就会吃满，避免死等。
-    total_budget: 整个 solve 的总上限，默认 2*budget。
-
-    两者都要：只给单轮上限，一个 3 轮的盘面就要 18 秒；
-    只给总上限，第一轮可能把预算吃光、第二轮一点机会都没有。
-    实测 8x8 的残局往往第 2 轮才推得动（第 1 轮刚翻开新线索），
-    所以必须给后面的轮次留时间。
+    Z3 可用时，一次调用只返回廉价规则的结果或一次完整模型反证的结果。
+    单次反证预算为 min(budget, total_budget)，超时不猜测。无 Z3 时沿用
+    原来的逐轮 SAT/枚举兜底，最多 max_rounds 轮。
     """
     if total_budget is None:
         total_budget = budget * 2
+    if max_rounds <= 0 or total_budget <= 0 or budget <= 0:
+        return set(), set()
+    from variant_sat_utils import _load_z3
+    z = _load_z3()
+    if z is not None:
+        # Return cheap moves immediately: revealing safes supplies new clues.
+        mines, safes = global_count(grid, w, h, total)
+        safes |= cross_triple_safe(grid, all_triples(w, h))
+        for cells, n in numeric_cons(grid, w, h):
+            if n == 0:
+                safes.update(cells)
+            elif n == len(cells):
+                mines.update(cells)
+        if mines or safes:
+            return mines - safes, safes - mines
+        return _native_round(z, grid, w, h, total,
+                             time.monotonic() + min(budget, total_budget))
     work = [list(row) for row in grid]
     triples = all_triples(len(work[0]), len(work))
     all_m, all_s = set(), set()

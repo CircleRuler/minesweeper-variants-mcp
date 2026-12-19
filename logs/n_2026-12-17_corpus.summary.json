@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-17",
+  "scope": "standalone MV1 [N][@c]",
+  "puzzles": 1189,
+  "unique_puzzle_ids": 1189,
+  "unique_raw_boards": 1189,
+  "outcomes": {
+    "solved": 1189
+  },
+  "by_size": {
+    "5x5": {
+      "total": 289,
+      "solved": 289
+    },
+    "6x6": {
+      "total": 300,
+      "solved": 300
+    },
+    "7x7": {
+      "total": 300,
+      "solved": 300
+    },
+    "8x8": {
+      "total": 300,
+      "solved": 300
+    }
+  },
+  "timeout_ids": [],
+  "stalled": 0,
+  "unsafe": 0,
+  "inconsistent": 0,
+  "invalid_actions": 0,
+  "solver_calls": 7680,
+  "elapsed_seconds": 45.85,
+  "budget_per_call_seconds": 6,
+  "assume_cap": 64,
+  "corpus_exit_code": 0,
+  "unit_tests_passed": 168,
+  "unit_tests_exit_code": 0,
+  "unit_tests_elapsed_seconds": 2.52,
+  "live_n_perfect_wins": 4,
+  "live_n_ids": [
+    "[N][@c]5x5-10-10472",
+    "[N][@c]6x6-14-11112",
+    "[N][@c]7x7-20-9516",
+    "[N][@c]8x8-26-7485"
+  ],
+  "live_n_hint_calls": 0,
+  "raw_stdout_file": "logs/n_2026-12-17_1189_full.log"
+}

@@ -1,0 +1,409 @@
+{
+  "corpus_sha256": "2e729c6287bd1e4c421692c63dea1dc5f2c67543511cea2bf830cc03bc808fa5",
+  "totals": {
+    "puzzles": 24993,
+    "attempted": 24993,
+    "solved": 24993
+  },
+  "rules": {
+    "[#'][@c]": {
+      "puzzles": 800,
+      "sizes": {
+        "5x5": 200,
+        "6x6": 200,
+        "7x7": 200,
+        "8x8": 200
+      },
+      "evidence": "historical aggregate",
+      "sources": [
+        "rainbow_2026-12-18_hash_prime_z3_full.log"
+      ],
+      "attempted": 800,
+      "solved": 800
+    },
+    "[#][@c]": {
+      "puzzles": 1200,
+      "sizes": {
+        "5x5": 300,
+        "6x6": 300,
+        "7x7": 300,
+        "8x8": 300
+      },
+      "evidence": "historical aggregate",
+      "sources": [
+        "rainbow_2026-12-18_hash_z3_full.log"
+      ],
+      "attempted": 1200,
+      "solved": 1200
+    },
+    "[A]": {
+      "puzzles": 800,
+      "sizes": {
+        "5x5": 200,
+        "6x6": 200,
+        "7x7": 200,
+        "8x8": 200
+      },
+      "evidence": "per-ID run",
+      "sources": [
+        "ahk_A_full.jsonl"
+      ],
+      "attempted": 800,
+      "solved": 800,
+      "failures": {},
+      "missing_ids": []
+    },
+    "[B]": {
+      "puzzles": 1200,
+      "sizes": {
+        "5x5": 300,
+        "6x6": 300,
+        "7x7": 300,
+        "8x8": 300
+      },
+      "evidence": "historical aggregate",
+      "sources": [
+        "b_2026-12-16_corpus.summary.json"
+      ],
+      "attempted": 1200,
+      "solved": 1200
+    },
+    "[C]": {
+      "puzzles": 1200,
+      "sizes": {
+        "5x5": 300,
+        "6x6": 300,
+        "7x7": 300,
+        "8x8": 300
+      },
+      "evidence": "per-ID run",
+      "sources": [
+        "c_2026-12-20.jsonl"
+      ],
+      "attempted": 1200,
+      "solved": 1200,
+      "failures": {},
+      "missing_ids": []
+    },
+    "[D']": {
+      "puzzles": 800,
+      "sizes": {
+        "5x5": 200,
+        "6x6": 200,
+        "7x7": 200,
+        "8x8": 200
+      },
+      "evidence": "per-ID run",
+      "sources": [
+        "prime_2026-12-20/dprime_final.jsonl"
+      ],
+      "attempted": 800,
+      "solved": 800,
+      "failures": {},
+      "missing_ids": []
+    },
+    "[D]": {
+      "puzzles": 1200,
+      "sizes": {
+        "5x5": 300,
+        "6x6": 300,
+        "7x7": 300,
+        "8x8": 300
+      },
+      "evidence": "historical aggregate",
+      "sources": [
+        "d_2026-12-16_corpus_regression.md"
+      ],
+      "attempted": 1200,
+      "solved": 1200
+    },
+    "[E']": {
+      "puzzles": 800,
+      "sizes": {
+        "5x5": 200,
+        "6x6": 200,
+        "7x7": 200,
+        "8x8": 200
+      },
+      "evidence": "per-ID run",
+      "sources": [
+        "prime_2026-12-20/eprime_final.jsonl"
+      ],
+      "attempted": 800,
+      "solved": 800,
+      "failures": {},
+      "missing_ids": []
+    },
+    "[E]": {
+      "puzzles": 1100,
+      "sizes": {
+        "5x5": 231,
+        "6x6": 300,
+        "7x7": 269,
+        "8x8": 300
+      },
+      "evidence": "historical aggregate",
+      "sources": [
+        "e_2026-12-17_corpus_regression.md"
+      ],
+      "attempted": 1100,
+      "solved": 1100
+    },
+    "[H]": {
+      "puzzles": 800,
+      "sizes": {
+        "5x5": 200,
+        "6x6": 200,
+        "7x7": 200,
+        "8x8": 200
+      },
+      "evidence": "per-ID run",
+      "sources": [
+        "ahk_H_full.jsonl"
+      ],
+      "attempted": 800,
+      "solved": 800,
+      "failures": {},
+      "missing_ids": []
+    },
+    "[K]": {
+      "puzzles": 800,
+      "sizes": {
+        "5x5": 200,
+        "6x6": 200,
+        "7x7": 200,
+        "8x8": 200
+      },
+      "evidence": "per-ID run",
+      "sources": [
+        "ahk_K_full.jsonl"
+      ],
+      "attempted": 800,
+      "solved": 800,
+      "failures": {},
+      "missing_ids": []
+    },
+    "[L]": {
+      "puzzles": 1179,
+      "sizes": {
+        "5x5": 279,
+        "6x6": 300,
+        "7x7": 300,
+        "8x8": 300
+      },
+      "evidence": "historical aggregate",
+      "sources": [
+        "l_2026-12-16_corpus.summary.json"
+      ],
+      "attempted": 1179,
+      "solved": 1179
+    },
+    "[M][@c]": {
+      "puzzles": 1130,
+      "sizes": {
+        "5x5": 242,
+        "6x6": 300,
+        "7x7": 288,
+        "8x8": 300
+      },
+      "evidence": "historical aggregate",
+      "sources": [
+        "m_2026-12-16_corpus.summary.json"
+      ],
+      "attempted": 1130,
+      "solved": 1130
+    },
+    "[N][@c]": {
+      "puzzles": 1189,
+      "sizes": {
+        "5x5": 289,
+        "6x6": 300,
+        "7x7": 300,
+        "8x8": 300
+      },
+      "evidence": "historical aggregate",
+      "sources": [
+        "n_2026-12-17_corpus.summary.json"
+      ],
+      "attempted": 1189,
+      "solved": 1189
+    },
+    "[O]": {
+      "puzzles": 1200,
+      "sizes": {
+        "5x5": 300,
+        "6x6": 300,
+        "7x7": 300,
+        "8x8": 300
+      },
+      "evidence": "historical aggregate",
+      "sources": [
+        "o_2026-12-18_remaining1080_current.summary.json"
+      ],
+      "attempted": 1200,
+      "solved": 1200
+    },
+    "[P]": {
+      "puzzles": 1101,
+      "sizes": {
+        "5x5": 257,
+        "6x6": 300,
+        "7x7": 260,
+        "8x8": 284
+      },
+      "evidence": "historical aggregate",
+      "sources": [
+        "p_2026-12-17_corpus_regression.md"
+      ],
+      "attempted": 1101,
+      "solved": 1101
+    },
+    "[Q]": {
+      "puzzles": 1155,
+      "sizes": {
+        "5x5": 255,
+        "6x6": 300,
+        "7x7": 300,
+        "8x8": 300
+      },
+      "evidence": "per-ID run",
+      "sources": [
+        "q_2026-12-20.jsonl"
+      ],
+      "attempted": 1155,
+      "solved": 1155,
+      "failures": {},
+      "missing_ids": []
+    },
+    "[S]": {
+      "puzzles": 1176,
+      "sizes": {
+        "5x5": 300,
+        "6x6": 300,
+        "7x7": 276,
+        "8x8": 300
+      },
+      "evidence": "per-ID run",
+      "sources": [
+        "s_full_final.jsonl"
+      ],
+      "attempted": 1176,
+      "solved": 1176,
+      "failures": {},
+      "missing_ids": []
+    },
+    "[T']": {
+      "puzzles": 800,
+      "sizes": {
+        "5x5": 200,
+        "6x6": 200,
+        "7x7": 200,
+        "8x8": 200
+      },
+      "evidence": "per-ID run",
+      "sources": [
+        "prime_2026-12-20/tprime_final.jsonl"
+      ],
+      "attempted": 800,
+      "solved": 800,
+      "failures": {},
+      "missing_ids": []
+    },
+    "[T]": {
+      "puzzles": 1200,
+      "sizes": {
+        "5x5": 300,
+        "6x6": 300,
+        "7x7": 300,
+        "8x8": 300
+      },
+      "evidence": "per-ID run",
+      "sources": [
+        "t_2026-12-20_full.jsonl"
+      ],
+      "attempted": 1200,
+      "solved": 1200,
+      "failures": {},
+      "missing_ids": []
+    },
+    "[V]": {
+      "puzzles": 1134,
+      "sizes": {
+        "5x5": 234,
+        "6x6": 300,
+        "7x7": 300,
+        "8x8": 300
+      },
+      "evidence": "per-ID run",
+      "sources": [
+        "v_2026-12-20.jsonl"
+      ],
+      "attempted": 1134,
+      "solved": 1134,
+      "failures": {},
+      "missing_ids": []
+    },
+    "[W']": {
+      "puzzles": 540,
+      "sizes": {
+        "5x5": 117,
+        "6x6": 123,
+        "7x7": 139,
+        "8x8": 161
+      },
+      "evidence": "historical aggregate",
+      "sources": [
+        "w_2026-12-18_z3.log"
+      ],
+      "attempted": 540,
+      "solved": 540
+    },
+    "[W]": {
+      "puzzles": 800,
+      "sizes": {
+        "5x5": 167,
+        "6x6": 219,
+        "7x7": 196,
+        "8x8": 218
+      },
+      "evidence": "per-ID run",
+      "sources": [
+        "w_2026-12-20_full.jsonl"
+      ],
+      "attempted": 800,
+      "solved": 800,
+      "failures": {},
+      "missing_ids": []
+    },
+    "[X']": {
+      "puzzles": 489,
+      "sizes": {
+        "5x5": 126,
+        "6x6": 149,
+        "7x7": 90,
+        "8x8": 124
+      },
+      "evidence": "historical aggregate",
+      "sources": [
+        "x_2026-12-18_z3.log"
+      ],
+      "attempted": 489,
+      "solved": 489
+    },
+    "[X]": {
+      "puzzles": 1200,
+      "sizes": {
+        "5x5": 300,
+        "6x6": 300,
+        "7x7": 300,
+        "8x8": 300
+      },
+      "evidence": "historical aggregate",
+      "sources": [
+        "x_2026-12-17_corpus_regression.md"
+      ],
+      "attempted": 1200,
+      "solved": 1200
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "variant": "A",
+  "expected": 800,
+  "records": 800,
+  "by_size": {
+    "7x7": {
+      "solved": 200
+    },
+    "6x6": {
+      "solved": 200
+    },
+    "8x8": {
+      "solved": 200
+    },
+    "5x5": {
+      "solved": 200
+    }
+  },
+  "outcomes": {
+    "solved": 800
+  },
+  "any_timeout_ids": [],
+  "not_solved_ids": [],
+  "total_calls": 5192,
+  "solve_seconds": 36.976,
+  "source": "cfc546cfdb3f5978e99160515045b664a988b2a753c712f3f457dbf73bc55d15"
+}

@@ -1,4 +1,4 @@
-"""数墙 [W]/[S]/[R] 变体的联合约束求解器。
+"""数墙 [W] 求解器；T/S/R 是线索字符，不是一代蛇形规则 [S]。
 
 规则（[W]）：线索 = 周围 8 格里「每组连续雷的长度」列表。
 环序照游戏 TapaTemplate：从左上顺时针，CellX 加在【行】、CellY 加在【列】。
@@ -65,7 +65,10 @@ def build(grid, w, h, clues):
     constraints = [(未知格下标列表, 合法位图列表), ...]，
     矛盾时返回 (unknown, None)。
     """
-    unknown = [(r, c) for r in range(h) for c in range(w) if grid[r][c] == "#"]
+    # Public solver coordinates are (x, y), matching the bridge and all
+    # other variant solvers.  The ring implementation itself uses (row, col)
+    # internally, so convert ring positions at the boundary below.
+    unknown = [(c, r) for r in range(h) for c in range(w) if grid[r][c] == "#"]
     pos = {cell: i for i, cell in enumerate(unknown)}
     cons = []
 
@@ -94,7 +97,7 @@ def build(grid, w, h, clues):
         if not slots:
             continue
 
-        idxs = [pos[ring[i]] for i in slots]
+        idxs = [pos[(ring[i][1], ring[i][0])] for i in slots]
         valid = []
         for bits in range(1 << len(slots)):
             ring8 = [False] * 8
@@ -107,6 +110,32 @@ def build(grid, w, h, clues):
         if not valid:
             return unknown, None          # 线索互相矛盾
         cons.append((idxs, valid))
+
+    # Visible ordinary numbers, if present, are exact eight-neighbour counts.
+    for row in range(h):
+        for col in range(w):
+            ch = grid[row][col]
+            if not (isinstance(ch, str) and ch.isdigit()):
+                continue
+            slots, fixed_mines = [], 0
+            for rr in range(max(0, row - 1), min(h, row + 2)):
+                for cc in range(max(0, col - 1), min(w, col + 2)):
+                    if (rr, cc) == (row, col):
+                        continue
+                    if grid[rr][cc] == "#":
+                        slots.append((cc, rr))
+                    elif grid[rr][cc] == "F":
+                        fixed_mines += 1
+            need = int(ch) - fixed_mines
+            if need < 0 or need > len(slots):
+                return unknown, None
+            idxs = [pos[cell] for cell in slots]
+            valid = [bits for bits in range(1 << len(slots))
+                     if bits.bit_count() == need]
+            if not valid:
+                return unknown, None
+            if idxs:
+                cons.append((idxs, valid))
 
     return unknown, cons
 
@@ -209,7 +238,8 @@ def solve(grid, w, h, total, clues, cap=400000):
             per.append((vs, None))         # 无约束，随便取
             continue
         sols = solve_comp(local, len(vs), cap)
-        if not sols:
+        # A prefix of the component models cannot prove forced cells.
+        if not sols or len(sols) >= cap:
             return set(), set()
         per.append((vs, sols))
 

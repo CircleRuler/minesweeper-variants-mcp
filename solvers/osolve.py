@@ -1130,12 +1130,13 @@ def solve(grid, w, h, total, max_rounds=80, budget=20.0, total_budget=None,
         total_budget = budget * 3
     started = time.time()
 
-    # 6x6/7x7 先运行旧 CEGAR，避免模型引导分隔割拖慢其容易解决的局面。
-    # 旧路径无进展时，再用全新 SAT 状态尝试动态割，最后把剩余预算给距离编码。
+    # 6x6/7x7 先给旧 CEGAR 一个短时间片，保留它在容易局面上的低开销。
+    # 如果没有立即推出动作，切到动态顶点分隔割；它能快速处理旧路径
+    # 会长时间搜索的断连候选。最后把剩余预算给精确距离编码。
     # 三阶段共用同一截止时间，且只返回明确证明的动作。
     if w == h and w in (6, 7):
         deadline = started + total_budget
-        primary_budget = min(30.0, total_budget * 0.7)
+        primary_budget = min(3.0, total_budget * 0.15)
         mines, safe = solve_cegar(
             grid, w, h, total, max_rounds=max_rounds, budget=budget,
             total_budget=primary_budget, per_cell=per_cell,

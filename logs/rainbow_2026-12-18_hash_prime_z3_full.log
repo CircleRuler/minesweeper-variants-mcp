@@ -1,0 +1,10 @@
+progress 100/800 outcomes={'solved': 100} elapsed=219.5s
+progress 200/800 outcomes={'solved': 200} elapsed=219.5s
+progress 300/800 outcomes={'solved': 300} elapsed=219.5s
+progress 400/800 outcomes={'solved': 400} elapsed=219.5s
+progress 500/800 outcomes={'solved': 500} elapsed=219.5s
+progress 600/800 outcomes={'solved': 600} elapsed=219.5s
+progress 700/800 outcomes={'solved': 700} elapsed=219.5s
+progress 800/800 outcomes={'solved': 800} elapsed=219.5s
+RESULT {'solved': 800} calls 6070 elapsed 219.5
+FAILURES []

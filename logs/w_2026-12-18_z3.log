@@ -1,0 +1,12 @@
+Standalone [W'] records: 540 | budget=6.0s
+progress 100/540 elapsed=55.7s outcomes={'solved': 100}
+progress 200/540 elapsed=92.9s outcomes={'solved': 200}
+progress 300/540 elapsed=111.3s outcomes={'solved': 300}
+progress 400/540 elapsed=142.6s outcomes={'solved': 400}
+progress 500/540 elapsed=268.7s outcomes={'solved': 500}
+progress 540/540 elapsed=317.4s outcomes={'solved': 540}
+RESULT {'solved': 540}
+BY_SIZE {"('5x5', 'solved')": 117, "('6x6', 'solved')": 123, "('7x7', 'solved')": 139, "('8x8', 'solved')": 161}
+TIMED_OUT_IDS []
+STALLED_IDS []
+SOLVER_CALLS 3291 | elapsed=317.41s

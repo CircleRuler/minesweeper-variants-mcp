@@ -1,0 +1,5 @@
+D' Counter({'7x7': 200, '6x6': 200, '8x8': 200, '5x5': 200}) solved 800 timeouts 0 seconds 45.13 slowest_s 0.2021 calls 6359
+E' Counter({'7x7': 200, '6x6': 200, '5x5': 200, '8x8': 200}) solved 800 timeouts 0 seconds 72.07 slowest_s 0.3076 calls 6154
+T' Counter({'7x7': 200, '6x6': 200, '5x5': 200, '8x8': 200}) solved 800 timeouts 0 seconds 49.23 slowest_s 0.1983 calls 6662
+corpus_sha256 2e729c6287bd1e4c421692c63dea1dc5f2c67543511cea2bf830cc03bc808fa5
+solver_sha256 e4627db9fcdb64d31ca39d1a26fff7a7ba1a56a1ffeb8fe9013c7adb669d7616

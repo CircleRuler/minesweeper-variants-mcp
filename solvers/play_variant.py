@@ -1,14 +1,11 @@
-"""支持 [Q] 变体（每个 2x2 至少一个雷）的推理器。
+"""支持 [Q]、[T]、[D]、[B]、[M]、[L]、[N]、[X]、[P]、[E] 等扫雷变体的自动推理器。
 
-推理手段：
-  1. 数字单格约束
-  2. 2x2 约束：每块至少 1 雷 -> 若某块只剩 1 未知格，它必是雷
-                 若某块已有 >=1 雷，该块其它格不因此确定（只剪枝）
-  3. 连通簇回溯穷举（同时施加 2x2 约束）
-  4. 全局剩余雷数
+[T]、纯 [Q]、纯 [D]、纯 [B]、纯 [M][@c]、纯 [L]、纯 [N][@c]、纯 [X]、纯 [P] 和纯 [E] 使用独立求解器；
+尚未覆盖的复合规则会保守停止。
 """
 
 import os
+import re
 import sys
 import time
 
@@ -18,23 +15,84 @@ sys.path.insert(0, os.path.join(_HERE, "..", "mcp"))   # launcher
 
 from launcher import launch, bridge_cmd
 import tsolve
+import vsolve
+import wsolve
+import qsolve
+import dsolve
+import bsolve
+import msolve
+import lsolve
+import nsolve
+import xsolve
+import psolve
+import esolve
+import osolve
+import ahksolve
+import prime_solvers
+import wprimesolve
+import xprimesolve
+import rainbowsolve
+import csolve9
+import ssolve
 
 GAME = r"C:\Program Files (x86)\Steam\steamapps\common\14 Minesweeper Variants"
 LIMIT = 20
 
 
-def parse_view(text):
+def parse_view_details(text):
     pid, w, h, rows = None, 0, 0, []
+    details = []
+    clue_rules = {}
+    past_legend = False
     for ln in text.splitlines():
         if ln.startswith("id="):
             pid = ln[3:].strip()
         elif ln.startswith("size="):
             w, h = map(int, ln[5:].split("x"))
         elif ln.startswith("legend"):
-            break
-        elif pid and w and len(ln) == w:
+            if not (supports_weighted_solver(pid) or supports_cave_solver(pid)
+                    or supports_new_solver(pid) or supports_rainbow_solver(pid)
+                    or supports_v_solver(pid) or supports_ring_solver(pid)
+                    or supports_snake_solver(pid)):
+                break
+            past_legend = True
+        elif past_legend and ln.startswith("clue "):
+            # 多位、带符号和数墙线索在桥接详情中。
+            match = re.fullmatch(r"clue (-?[0-9]+),(-?[0-9]+)=(.*)", ln)
+            if match:
+                x, y = map(int, match.group(1, 2))
+                value = match.group(3).strip()
+                details.append((x, y, value))
+        elif past_legend and ln.startswith("clue-rule "):
+            match = re.fullmatch(r"clue-rule (-?[0-9]+),(-?[0-9]+)=(.+?)(?:;code=([A-Z]))?", ln)
+            if match:
+                x, y = map(int, match.group(1, 2))
+                tag = match.group(3).strip()
+                code = match.group(4)
+                clue_rules[(x, y)] = (tag, code) if code else tag
+        elif not past_legend and pid and w and len(ln) == w:
             rows.append(list(ln))
-    return pid, w, h, rows
+    for x, y, value in details:
+        if 0 <= y < min(h, len(rows)) and 0 <= x < min(w, len(rows[y])):
+            marker = rows[y][x]
+            valid_scalar = bool(re.fullmatch(r"-?[0-9]+", value))
+            valid_m_scalar = bool(re.fullmatch(r"[0-9]+", value))
+            valid_ring = marker in ("R", "S", "T") and bool(
+                re.fullmatch(r"[0-9]+(?:[ |][0-9]+)*", value))
+            if marker == "?" and valid_scalar:
+                rows[y][x] = value
+            elif marker == "M" and valid_m_scalar:
+                rows[y][x] = value
+            elif marker in ("R", "S", "T") and valid_ring:
+                rows[y][x] = value
+    values = {}
+    for x, y, value in details:
+        values[(x, y)] = value
+    return pid, w, h, rows, clue_rules, values
+
+
+def parse_view(text):
+    return parse_view_details(text)[:4]
 
 
 def show(grid, title=""):
@@ -61,11 +119,161 @@ def parse_rules(text):
     return "无方" in text or "2x2" in text.replace(" ", "")
 
 
+def supports_square_solver(puzzle_id):
+    """Only exact standalone [Q] puzzles use qsolve.
+
+    Composite rules are deliberately excluded here; they keep the existing
+    conservative dispatch path.
+    """
+    return bool(puzzle_id and re.fullmatch(
+        r"\[Q\]\d+x\d+-\d+-[0-9A-Za-z]+", puzzle_id))
+
+
 def is_no_triple(text):
     """判断是不是 [T] 无三连（排除 [T'] 必三连，两者的约束方向相反）。"""
     if "[T']" in text or "必三连" in text:
         return False
     return "[T]" in text or "无三连" in text
+
+
+def is_domino_variant(text):
+    """判断是否包含 [D] 的「每颗雷恰有一个四邻雷」规则。"""
+    return "[D]" in text
+
+
+def supports_domino_solver(puzzle_id):
+    """当前求解器只覆盖纯 [D]，复合线索规则先不自动推断。"""
+    return bool(puzzle_id and re.match(r"^\[D\]\d+x\d+-", puzzle_id))
+
+
+def is_balanced_variant(text):
+    """判断是否包含 [B] 行列均衡规则，排除不同规则 [B']。"""
+    return "[B]" in text
+
+
+def supports_balanced_solver(puzzle_id):
+    """当前 B 求解器只覆盖纯 [B]，复合线索规则先不自动推断。"""
+    return bool(puzzle_id and re.match(r"^\[B\]\d+x\d+-", puzzle_id))
+
+
+def is_weighted_variant(text):
+    """判断是否包含 [M] 的按邻雷颜色加权线索规则，排除 [M']。"""
+    return "[M]" in text
+
+
+def supports_weighted_solver(puzzle_id):
+    """仅覆盖明确采用棋盘着色的纯 [M][@c]，不猜测其它颜色或组合。"""
+    return bool(puzzle_id and re.fullmatch(r"\[M\]\[@c\]\d+x\d+-\d+-\d+", puzzle_id))
+
+
+def is_liar_variant(text):
+    """判断是否包含 [L] 偏差一线索规则，不把 [L'] 当作 [L]。"""
+    return "[L]" in text
+
+
+def supports_liar_solver(puzzle_id):
+    """仅支持纯 [L] 的普通八邻域偏差一线索。"""
+    return bool(puzzle_id and re.fullmatch(r"\[L\][0-9]+x[0-9]+-[0-9]+-[0-9]+", puzzle_id))
+
+
+def is_negative_variant(text):
+    """Detect [N] signed checkerboard clues, excluding [N'] by exact token."""
+    return "[N]" in text
+
+
+def supports_negative_solver(puzzle_id):
+    """Only the standalone chessboard-colored [N][@c] format is supported."""
+    return bool(puzzle_id and re.fullmatch(r"\[N\]\[@c\]\d+x\d+-\d+-\d+", puzzle_id))
+
+
+def is_cross_variant(text):
+    """Detect the large-cross [X] clue rule while excluding [X']."""
+    return bool(re.search(r"\[X\](?!')", text))
+
+
+def supports_cross_solver(puzzle_id):
+    """Only exact standalone [X] puzzles are supported."""
+    return bool(puzzle_id and re.fullmatch(r"\[X\]\d+x\d+-\d+-\d+", puzzle_id))
+
+
+def is_tapa_count_variant(text):
+    """Detect [P] clues, which count contiguous mine groups around a clue."""
+    return "[P]" in text
+
+
+def supports_tapa_count_solver(puzzle_id):
+    """Only standalone [P] puzzles have supported ring-group clues."""
+    return bool(puzzle_id and re.fullmatch(r"\[P\]\d+x\d+-\d+-\d+", puzzle_id))
+
+
+def is_cave_variant(text):
+    """Detect the [E] cave rule while leaving [E'] as a separate variant."""
+    return bool(re.search(r"\[E\](?!')", text))
+
+
+def is_cave2_variant(text):
+    """Detect [E'], which has a different rule and no supported solver."""
+    return "[E']" in text
+
+
+def supports_cave_solver(puzzle_id):
+    """Only standalone [E] puzzles use the cave-ray solver."""
+    return bool(puzzle_id and re.fullmatch(r"\[E\]\d+x\d+-\d+-\d+", puzzle_id))
+
+
+def _pure_prime_id(puzzle_id, tag):
+    return bool(puzzle_id and re.fullmatch(
+        re.escape(tag) + r"\d+x\d+-\d+-[0-9A-Za-z]+", puzzle_id))
+
+
+def supports_new_solver(puzzle_id):
+    return any(_pure_prime_id(puzzle_id, tag) for tag in
+               ("[A]", "[D']", "[E']", "[H]", "[K]", "[T']", "[W']", "[X']"))
+
+
+def supports_ahk_solver(puzzle_id):
+    return any(_pure_prime_id(puzzle_id, tag) for tag in ("[A]", "[H]", "[K]"))
+
+
+def supports_prime_solver(puzzle_id):
+    return any(_pure_prime_id(puzzle_id, tag) for tag in ("[D']", "[E']", "[T']"))
+
+
+def supports_ring_prime_solver(puzzle_id):
+    return any(_pure_prime_id(puzzle_id, tag) for tag in ("[W']", "[X']"))
+
+
+def supports_rainbow_solver(puzzle_id):
+    return bool(puzzle_id and re.fullmatch(
+        r"(?:\[#\]|\[#'\])\[@c\]\d+x\d+-\d+-[0-9A-Za-z]+", puzzle_id))
+
+
+def supports_o_solver(puzzle_id):
+    return _pure_prime_id(puzzle_id, "[O]")
+
+
+def supports_c_solver(puzzle_id):
+    """Only standalone [C] puzzles use the eight-connected mine solver."""
+    return bool(puzzle_id and re.fullmatch(r"\[C\]\d+x\d+-\d+-\d+", puzzle_id))
+
+
+def supports_v_solver(puzzle_id):
+    """Only standalone [V] puzzles use the ordinary clue solver."""
+    return bool(puzzle_id and re.fullmatch(r"\[V\]\d+x\d+-\d+-\d+", puzzle_id))
+
+
+def supports_ring_solver(puzzle_id):
+    """Only standalone [W] puzzles use the Tapa clue solver.
+
+    [S] is the separate snake variant; S clue markers belong to [P].
+    [W'] is handled by its own longest-ring solver.
+    """
+    return bool(puzzle_id and re.fullmatch(r"\[W\]\d+x\d+-\d+-\d+", puzzle_id))
+
+
+def supports_snake_solver(puzzle_id):
+    """Only standalone [S] puzzles use the snake path solver."""
+    return bool(puzzle_id and re.fullmatch(r"\[S\]\d+x\d+-\d+-\d+", puzzle_id))
 
 
 def block2x2(board_size):
@@ -371,20 +579,67 @@ def play(setname):
     rules = bridge_cmd("rules")
     no_square = parse_rules(rules)
     no_triple = is_no_triple(rules)
-    print(f"规则判定 no_square={no_square} no_triple={no_triple}", flush=True)
+    domino = is_domino_variant(rules)
+    balanced = is_balanced_variant(rules)
+    weighted = is_weighted_variant(rules)
+    liar = is_liar_variant(rules)
+    negative = is_negative_variant(rules)
+    cross = is_cross_variant(rules)
+    tapa_count = is_tapa_count_variant(rules)
+    cave = is_cave_variant(rules)
+    cave2 = is_cave2_variant(rules)
     for ln in rules.splitlines():
         if ln.startswith("["):
             print("   ", ln, flush=True)
 
-    pid, w, h, grid = parse_view(bridge_cmd("view"))
+    pid, w, h, grid, clue_rules, clue_values = parse_view_details(bridge_cmd("view"))
     total = int(pid.rsplit("-", 2)[1]) if pid and pid.count("-") >= 2 else 0
+    domino_supported = supports_domino_solver(pid)
+    balanced = balanced or is_balanced_variant(pid or "")
+    balanced_supported = supports_balanced_solver(pid)
+    weighted = weighted or is_weighted_variant(pid or "")
+    weighted_supported = supports_weighted_solver(pid)
+    liar = liar or is_liar_variant(pid or "")
+    liar_supported = supports_liar_solver(pid)
+    negative = negative or is_negative_variant(pid or "")
+    negative_supported = supports_negative_solver(pid)
+    cross = cross or is_cross_variant(pid or "")
+    cross_supported = supports_cross_solver(pid)
+    tapa_count = tapa_count or is_tapa_count_variant(pid or "")
+    tapa_count_supported = supports_tapa_count_solver(pid)
+    cave = cave or is_cave_variant(pid or "")
+    cave2 = cave2 or is_cave2_variant(pid or "")
+    cave_supported = supports_cave_solver(pid)
+    c_supported = supports_c_solver(pid)
+    new_supported = supports_new_solver(pid)
+    rainbow_supported = supports_rainbow_solver(pid)
+    v_supported = supports_v_solver(pid)
+    ring_supported = supports_ring_solver(pid)
+    snake_supported = supports_snake_solver(pid)
+    print(f"规则判定 no_square={no_square} no_triple={no_triple} domino={domino} balanced={balanced} weighted={weighted} liar={liar} negative={negative} cross={cross} tapa_count={tapa_count} cave={cave} cave2={cave2} c={c_supported} v={v_supported} ring={ring_supported} snake={snake_supported} new={new_supported} rainbow={rainbow_supported}", flush=True)
+    if (cave or cave2) and not cave_supported:
+        print("当前 E 求解器只覆盖纯 [E]；含 [E] 或 [E'] 的其它关卡会保守停在无推断状态。", flush=True)
+    if cross and not cross_supported:
+        print("当前 X 求解器只覆盖纯 [X]；本局将保守停在无推断状态。", flush=True)
+    if tapa_count and not tapa_count_supported:
+        print("当前 P 求解器只覆盖纯 [P]；本局将保守停在无推断状态。", flush=True)
+    if negative and not negative_supported:
+        print("当前 N 求解器只覆盖纯 [N][@c]；本局将保守停在无推断状态。", flush=True)
+    if liar and not liar_supported:
+        print("当前 L 求解器只覆盖纯 [L]；本局将保守停在无推断状态。", flush=True)
+    if weighted and not weighted_supported:
+        print("当前 M 求解器只覆盖纯 [M][@c]；本局将保守停在无推断状态。", flush=True)
+    if balanced and not balanced_supported:
+        print("当前 B 求解器不覆盖复合规则线索；本局将保守停在无推断状态。", flush=True)
+    if domino and not domino_supported:
+        print("当前 D 求解器不覆盖复合规则线索；本局将保守停在无推断状态。", flush=True)
     print(f"\n关卡 {pid}  {w}x{h}  雷数 {total}", flush=True)
     show(grid, "开局")
 
     revealed = flagged = guesses = 0
     prev = None
     for step in range(400):
-        pid, w, h, grid = parse_view(bridge_cmd("view"))
+        pid, w, h, grid, clue_rules, clue_values = parse_view_details(bridge_cmd("view"))
         sig = "".join("".join(r) for r in grid)
         if "#" not in sig:
             print("\n✅ 通关", flush=True)
@@ -394,8 +649,68 @@ def play(setname):
             break
         prev = sig
 
-        if no_triple:
+        if supports_o_solver(pid):
+            mine, safe = osolve.solve(grid, w, h, total)
+        elif rainbow_supported:
+            mine, safe = rainbowsolve.solve(grid, w, h, total, clue_rules, clue_values)
+        elif new_supported and supports_ahk_solver(pid):
+            tag = re.match(r"^\[([^]]+)", pid).group(1)
+            mine, safe = ahksolve.solve(grid, w, h, total, tag)
+        elif new_supported and supports_prime_solver(pid):
+            tag = re.match(r"^\[([^]]+\'?)\]", pid).group(1)
+            mine, safe = prime_solvers.solve(grid, w, h, total, tag)
+        elif new_supported and supports_ring_prime_solver(pid):
+            tag = re.match(r"^\[([^]]+\'?)\]", pid).group(1)
+            solver = wprimesolve if tag == "W'" else xprimesolve
+            mine, safe = solver.solve(grid, w, h, total)
+        elif c_supported:
+            mine, safe = csolve9.solve(grid, w, h, total)
+        elif v_supported:
+            mine, safe = vsolve.solve(grid, w, h, total)
+        elif snake_supported:
+            mine, safe = ssolve.solve(grid, w, h, total)
+        elif ring_supported:
+            # The bridge keeps [W]/[S]/[R] clue values in the details section
+            # while the one-character grid marker identifies the clue kind.
+            ring_clues = {f"{x},{y}": value
+                          for (x, y), value in clue_values.items()}
+            mine, safe = wsolve.solve(grid, w, h, total, ring_clues)
+        elif (cave or cave2) and not cave_supported:
+            mine, safe = set(), set()
+        elif tapa_count and not tapa_count_supported:
+            mine, safe = set(), set()
+        elif cross and not cross_supported:
+            mine, safe = set(), set()
+        elif negative and not negative_supported:
+            mine, safe = set(), set()
+        elif negative:
+            mine, safe = nsolve.solve(grid, w, h, total)
+        elif liar and not liar_supported:
+            mine, safe = set(), set()
+        elif weighted and not weighted_supported:
+            mine, safe = set(), set()
+        elif balanced and not balanced_supported:
+            mine, safe = set(), set()
+        elif domino and not domino_supported:
+            mine, safe = set(), set()
+        elif liar:
+            mine, safe = lsolve.solve(grid, w, h, total)
+        elif weighted:
+            mine, safe = msolve.solve(grid, w, h, total)
+        elif balanced:
+            mine, safe = bsolve.solve(grid, w, h, total)
+        elif supports_square_solver(pid):
+            mine, safe = qsolve.solve(grid, w, h, total, True)
+        elif no_triple:
             mine, safe = tsolve.solve(grid, w, h, total)
+        elif domino:
+            mine, safe = dsolve.solve(grid, w, h, total)
+        elif cross:
+            mine, safe = xsolve.solve(grid, w, h, total)
+        elif tapa_count:
+            mine, safe = psolve.solve(grid, w, h, total)
+        elif cave:
+            mine, safe = esolve.solve(grid, w, h, total)
         else:
             mine, safe = deduce(grid, w, h, total, no_square)
         safe = {c for c in safe if grid[c[1]][c[0]] == "#"}

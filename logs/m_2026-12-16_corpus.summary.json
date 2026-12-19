@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-16",
+  "scope": "standalone MV1 [M][@c]",
+  "puzzles": 1130,
+  "unique_puzzle_ids": 1130,
+  "outcomes": {
+    "solved": 1130
+  },
+  "by_size": {
+    "5x5": {
+      "total": 242,
+      "solved": 242
+    },
+    "6x6": {
+      "total": 300,
+      "solved": 300
+    },
+    "7x7": {
+      "total": 288,
+      "solved": 288
+    },
+    "8x8": {
+      "total": 300,
+      "solved": 300
+    }
+  },
+  "timeout_ids": [],
+  "unsafe": 0,
+  "inconsistent": 0,
+  "invalid_actions": 0,
+  "solver_calls": 9764,
+  "elapsed_seconds": 61.21,
+  "budget_per_call_seconds": 6,
+  "assume_cap": 64,
+  "unit_tests_passed": 118,
+  "live_m_perfect_wins": 4,
+  "live_m_multidigit_clues": [
+    "10",
+    "11"
+  ],
+  "gen1_gen2_mcp_live_regressions": "passed"
+}

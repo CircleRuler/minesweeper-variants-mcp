@@ -1,0 +1,4 @@
+[A] 800 unique truth-checked solved; sizes={'5x5': 200, '6x6': 200, '7x7': 200, '8x8': 200}; calls=5192; timeouts=0; seconds=36.976
+[H] 800 unique truth-checked solved; sizes={'5x5': 200, '6x6': 200, '7x7': 200, '8x8': 200}; calls=6417; timeouts=0; seconds=35.442
+[K] 800 unique truth-checked solved; sizes={'5x5': 200, '6x6': 200, '7x7': 200, '8x8': 200}; calls=5689; timeouts=0; seconds=29.826
+PASS: 2400 records matched independent corpus roster and current source files.

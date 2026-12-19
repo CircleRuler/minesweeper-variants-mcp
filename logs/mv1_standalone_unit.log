@@ -1,0 +1,8 @@
+1/2 [S]2x2-2-10000 error {'error': 1} elapsed=0.0s
+2/2 [S]2x2-2-10001 solved {'error': 1, 'solved': 1} elapsed=0.0s
+RESULT {'error': 1, 'solved': 1}
+RESULT {'solved': 2}
+----------------------------------------------------------------------
+Ran 289 tests in 3.180s
+
+OK

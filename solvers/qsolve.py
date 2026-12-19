@@ -14,6 +14,13 @@
 窗口取「未知格不超过 cap」的最大半径，保证规模可控。
 """
 
+import time
+
+try:
+    from variant_sat_utils import _load_z3
+except ImportError:  # pragma: no cover - direct source execution fallback
+    _load_z3 = lambda: None
+
 
 def neighbors8(x, y, w, h):
     out = []
@@ -29,6 +36,62 @@ def neighbors8(x, y, w, h):
 
 def popcount(v):
     return bin(v).count("1")
+
+
+def _z3_complete(grid, w, h, total, budget=1.0):
+    """Prove forced cells from the complete visible [Q] model.
+
+    The iterative heuristic marks newly safe cells as an internal safe marker
+    because it cannot know the clue that a real click would reveal. This
+    helper runs on the caller visible grid and never invents a clue.
+    """
+    z3 = _load_z3()
+    if z3 is None or w <= 0 or h <= 0:
+        return set(), set()
+    if len(grid) != h or any(len(row) != w for row in grid):
+        return set(), set()
+    unknown = [(x, y) for y in range(h) for x in range(w)
+               if grid[y][x] == "#"]
+    if not unknown:
+        return set(), set()
+    variables = {(x, y): z3.Bool("q_%d_%d" % (x, y))
+                 for y in range(h) for x in range(w)}
+    solver = z3.Solver()
+    solver.set(timeout=max(1, int(float(budget) * 1000)))
+    for y in range(h):
+        for x in range(w):
+            value = grid[y][x]
+            if value == "F":
+                solver.add(variables[(x, y)])
+            elif value != "#":
+                solver.add(z3.Not(variables[(x, y)]))
+    solver.add(z3.Sum([z3.If(variables[(x, y)], 1, 0)
+                       for y in range(h) for x in range(w)]) == total)
+    for y in range(h):
+        for x in range(w):
+            value = grid[y][x]
+            if not value.isdigit():
+                continue
+            solver.add(z3.Sum([z3.If(variables[cell], 1, 0)
+                               for cell in neighbors8(x, y, w, h)]) == int(value))
+    for by in range(h - 1):
+        for bx in range(w - 1):
+            cells = ((bx, by), (bx + 1, by),
+                     (bx, by + 1), (bx + 1, by + 1))
+            solver.add(z3.Or(*(variables[cell] for cell in cells)))
+    if solver.check() != z3.sat:
+        return set(), set()
+    model = solver.model()
+    mines, safes = set(), set()
+    for cell in unknown:
+        value = z3.is_true(model.eval(variables[cell], model_completion=True))
+        solver.push()
+        solver.add(variables[cell] != value)
+        result = solver.check()
+        solver.pop()
+        if result == z3.unsat:
+            (mines if value else safes).add(cell)
+    return mines, safes
 
 
 def enum(vars_list, cons, cap_sols=200000):
@@ -448,6 +511,9 @@ def solve(grid, w, h, total, has_square=True, max_rounds=80):
     注意：推出的安全格标记为 '_'（无数字），这是保守近似——
     真实游戏翻开后会给出线索数字，下一轮会拿到更多信息。
     """
+    if has_square and max_rounds > 0:
+        from qcv_proof import prove_bounded
+        return prove_bounded(grid, w, h, total, "Q")[:2]
     work = [list(row) for row in grid]
     all_m, all_s = set(), set()
     for _ in range(max_rounds):
@@ -458,6 +524,25 @@ def solve(grid, w, h, total, has_square=True, max_rounds=80):
         m -= conflict
         s -= conflict
         if not m and not s:
+            # The local pass may be unable to connect distant 2x2 blocks.
+            # Ask the complete visible model before declaring a stall. This
+            # runs on the original caller grid, so internal ``_`` markers are
+            # never mistaken for numeric clues.
+            if has_square:
+                m, s = _z3_complete(grid, w, h, total)
+                m = {c for c in m if work[c[1]][c[0]] == "#"} - all_s
+                s = {c for c in s if work[c[1]][c[0]] == "#"} - all_m
+                conflict = m & s
+                m -= conflict
+                s -= conflict
+                if m or s:
+                    for (x, y) in m:
+                        work[y][x] = "F"
+                        all_m.add((x, y))
+                    for (x, y) in s:
+                        work[y][x] = "_"
+                        all_s.add((x, y))
+                    continue
             break
         for (x, y) in m:
             work[y][x] = "F"

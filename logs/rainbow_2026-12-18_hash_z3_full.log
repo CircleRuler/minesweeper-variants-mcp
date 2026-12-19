@@ -1,0 +1,14 @@
+progress 100/1200 outcomes={'solved': 100} elapsed=294.6s
+progress 200/1200 outcomes={'solved': 200} elapsed=294.6s
+progress 300/1200 outcomes={'solved': 300} elapsed=294.6s
+progress 400/1200 outcomes={'solved': 400} elapsed=294.6s
+progress 500/1200 outcomes={'solved': 500} elapsed=294.6s
+progress 600/1200 outcomes={'solved': 600} elapsed=294.6s
+progress 700/1200 outcomes={'solved': 700} elapsed=294.6s
+progress 800/1200 outcomes={'solved': 800} elapsed=294.6s
+progress 900/1200 outcomes={'solved': 900} elapsed=294.6s
+progress 1000/1200 outcomes={'solved': 1000} elapsed=294.6s
+progress 1100/1200 outcomes={'solved': 1100} elapsed=294.6s
+progress 1200/1200 outcomes={'solved': 1200} elapsed=294.6s
+RESULT {'solved': 1200} calls 8527 elapsed 294.56
+FAILURES []

@@ -1,0 +1,10 @@
+test_cached_layouts_against_exhaustive_rectangular_boards (test_prime_solvers.PrimeRuleEncodingTests.test_cached_layouts_against_exhaustive_rectangular_boards) ... ok
+test_dprime_straight_length_limit_and_no_bends (test_prime_solvers.PrimeRuleEncodingTests.test_dprime_straight_length_limit_and_no_bends) ... ok
+test_eprime_uses_signed_horizontal_minus_vertical_difference (test_prime_solvers.PrimeRuleEncodingTests.test_eprime_uses_signed_horizontal_minus_vertical_difference) ... ok
+test_negative_model_deduction_does_not_treat_sat_minus_one_as_true (test_prime_solvers.PrimeRuleEncodingTests.test_negative_model_deduction_does_not_treat_sat_minus_one_as_true) ... ok
+test_tprime_requires_each_mine_to_have_a_three_line_witness (test_prime_solvers.PrimeRuleEncodingTests.test_tprime_requires_each_mine_to_have_a_three_line_witness) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.034s
+
+OK

@@ -286,12 +286,138 @@ def global_minecount(grid, w, h, total):
     return m, s
 
 
+def exact_small(grid, w, h, total, max_unknown=28, max_solutions=2000000):
+    """Exhaustively solve small C endgames with the exact connectivity rule.
+
+    The clustered solver deliberately treats free cells conservatively when
+    combining clue clusters.  Once only a small number of cells remain, an
+    exact whole-board search is cheap and can recover forced cells that the
+    conservative combination misses.
+    """
+    known = {(x, y) for y in range(h) for x in range(w) if grid[y][x] == "F"}
+    unknown = [(x, y) for y in range(h) for x in range(w) if grid[y][x] == "#"]
+    if len(unknown) > max_unknown:
+        return set(), set()
+    remain = total - len(known)
+    if remain < 0 or remain > len(unknown):
+        return set(), set()
+    if not unknown:
+        return set(), set()
+
+    constraints = []
+    degree = [0] * len(unknown)
+    index = {cell: i for i, cell in enumerate(unknown)}
+    for y in range(h):
+        for x in range(w):
+            value = grid[y][x]
+            if not value.isdigit():
+                continue
+            cells = []
+            fixed = 0
+            for nx, ny in neighbors8(x, y, w, h):
+                state = grid[ny][nx]
+                if state == "F":
+                    fixed += 1
+                elif state == "#":
+                    cells.append(index[(nx, ny)])
+            need = int(value) - fixed
+            if need < 0 or need > len(cells):
+                return set(), set()
+            constraints.append((cells, need))
+            for i in cells:
+                degree[i] += 1
+
+    order = sorted(range(len(unknown)), key=lambda i: (-degree[i], unknown[i][1], unknown[i][0]))
+    assigned = [-1] * len(unknown)
+    counts = [0] * len(constraints)
+    seen = [0] * len(constraints)
+    valid = []
+
+    var_constraints = [[] for _ in unknown]
+    for ci, (cells, _need) in enumerate(constraints):
+        for i in cells:
+            var_constraints[i].append(ci)
+
+    def connected(mines):
+        if not mines:
+            return True
+        start = next(iter(mines))
+        reached = {start}
+        todo = [start]
+        while todo:
+            x, y = todo.pop()
+            for nx, ny in neighbors8(x, y, w, h):
+                p = (nx, ny)
+                if p in mines and p not in reached:
+                    reached.add(p)
+                    todo.append(p)
+        return len(reached) == len(mines)
+
+    def feasible(ci):
+        cells, need = constraints[ci]
+        left = len(cells) - seen[ci]
+        return counts[ci] <= need <= counts[ci] + left
+
+    def dfs(pos, mine_count):
+        if len(valid) > max_solutions:
+            return
+        if mine_count > remain or mine_count + (len(order) - pos) < remain:
+            return
+        if pos == len(order):
+            if mine_count != remain or any(counts[i] != need for i, (_cells, need) in enumerate(constraints)):
+                return
+            mines = set(known)
+            mines.update(unknown[i] for i, value in enumerate(assigned) if value == 1)
+            if connected(mines):
+                valid.append(tuple(assigned))
+            return
+        vi = order[pos]
+        for value in (0, 1):
+            assigned[vi] = value
+            touched = var_constraints[vi]
+            for ci in touched:
+                seen[ci] += 1
+                counts[ci] += value
+            if all(feasible(ci) for ci in touched):
+                dfs(pos + 1, mine_count + value)
+            for ci in touched:
+                seen[ci] -= 1
+                counts[ci] -= value
+            assigned[vi] = -1
+            if len(valid) > max_solutions:
+                return
+
+    dfs(0, 0)
+    if not valid or len(valid) > max_solutions:
+        return set(), set()
+    mines = {unknown[i] for i in range(len(unknown)) if all(sol[i] == 1 for sol in valid)}
+    safes = {unknown[i] for i in range(len(unknown)) if all(sol[i] == 0 for sol in valid)}
+    return mines, safes
+
+
 def solve(grid, w, h, total, max_rounds=100):
+    from qcv_proof import prove_bounded
+    if max_rounds <= 0:
+        return set(), set()
+    result = prove_bounded(grid, w, h, total, "C", budget=4.0)
+    if result[2] == "timeout":
+        # Sparse boards sometimes need a rank proof instead of many
+        # lazy cuts; neither backend is uniformly faster. Both are exact.
+        result = prove_bounded(grid, w, h, total, "C", budget=8.0, ranked=True)
+    return result[:2]
+
+
+def _legacy_solve(grid, w, h, total, max_rounds=100):
     """迭代：簇分解求解 + 全局雷数，直到不动点。"""
     work = [list(row) for row in grid]
     all_m, all_s = set(), set()
     for _ in range(max_rounds):
         m, s = solve_full(work, w, h, total)
+        # The clustered solver is the fast path.  Only launch exact whole-board
+        # enumeration after it reaches a fixed point, and only when the endgame
+        # is small enough to make that proof practical.
+        if not m and not s:
+            m, s = exact_small(work, w, h, total)
         m2, s2 = global_minecount(work, w, h, total)
         known_now = {(x, y) for y in range(h) for x in range(w) if work[y][x] == "F"}
         m3, s3 = free_cell_minecount(work, w, h, total, known_now)

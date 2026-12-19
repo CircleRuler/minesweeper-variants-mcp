@@ -691,6 +691,17 @@ namespace AIBridgeNS
             var ty = grid.GetType();
             var solver = ty.GetProperty("Solver")?.GetValue(grid);
             if (solver == null) return "ERR no solver\n";
+            var solverType = solver.GetType();
+            var metaInfo = solverType.GetProperty("MetaInfo")?.GetValue(solver) as string ?? "";
+            var hashTagRule = metaInfo.Contains("[#']") ? "[#']" :
+                              metaInfo.Contains("[#]") ? "[#]" : null;
+            System.Collections.IDictionary clueTagMap = null;
+            if (hashTagRule != null)
+            {
+                var mapName = hashTagRule == "[#']" ? "CLUE_TAGS_EXTRA" : "CLUE_TAGS";
+                var mapField = ty.GetField(mapName, BindingFlags.Public | BindingFlags.Static);
+                clueTagMap = mapField?.GetValue(null) as System.Collections.IDictionary;
+            }
             int sw, sh;
             var stateS = ReadStateAsStrings(grid, out sw, out sh);
             if (stateS == null) return "ERR no State\n";
@@ -712,6 +723,8 @@ namespace AIBridgeNS
                 {
                     var c = stateS[x, y];
                     if (string.IsNullOrEmpty(c)) c = "#";
+                    char clueCode = c.Length == 1 ? char.ToUpperInvariant(c[0]) : '\0';
+                    bool clueVisible = c.Length == 1 && c != "#" && c != "Q" && c != "F";
 
                     if (c.StartsWith("Q")) c = "Q";
                     else if (c.StartsWith("F")) c = "F";
@@ -735,7 +748,17 @@ namespace AIBridgeNS
                             {
                                 // cs2 是未转置的原始 State（游戏原生 [行,列]），本循环 x=列 y=行
                                 var r = clueM.Invoke(solver, new object[] { cs2, y, x });
-                                if (r is int n && n >= 0 && n <= 9) c = ((char)('0' + n)).ToString();
+                                if (r is int n && n != int.MinValue)
+                                {
+                                    if (n >= 0 && n <= 9) c = ((char)('0' + n)).ToString();
+                                    else
+                                    {
+                                        // 大于 9 或带符号的线索需要完整内容。
+                                        details.Append("clue ").Append(x).Append(',').Append(y)
+                                               .Append('=').Append(n).Append('\n');
+                                        c = "?";
+                                    }
+                                }
                             }
                             catch { }
                         }
@@ -755,6 +778,14 @@ namespace AIBridgeNS
                                        .Append('=').Append(txt.Replace("\n", "|")).Append('\n');
                             }
                         }
+                    }
+                    if (clueTagMap != null && clueVisible && clueCode != '\0')
+                    {
+                        var clueTag = clueTagMap[clueCode] as string;
+                        if (clueTag != null)
+                            details.Append("clue-rule ").Append(x).Append(',').Append(y)
+                                   .Append('=').Append(clueTag).Append(";code=")
+                                   .Append(clueCode).Append('\n');
                     }
                     line.Append(c);
                 }

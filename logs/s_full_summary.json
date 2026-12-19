@@ -1,0 +1,36 @@
+{
+  "corpus_sha256": "2e729c6287bd1e4c421692c63dea1dc5f2c67543511cea2bf830cc03bc808fa5",
+  "solver_sha256": "4c49ab6838bd0faa97ca29b20172cae9caf9196a6c7ae7f4c156a84feea800bf",
+  "runner_sha256": "361c3ea4b118e2e0b67d724443dc4369813997a83e4e140321431c07b990d849",
+  "journal_sha256": "acad90dec47e09f8b341648d48dd766c80096ba7e87f4c79c0956c01a9a24fc2",
+  "current_source": "c0fa7e3d9b9f8011be58bed2cbd9dd43ef9ff6614c16414ec458106fc46b928f",
+  "accepted_sources": [
+    "3a12589c129eb2c0c48d4a35ad6d9c77a5563d6e8b5673cc9eaf221cd48a5c58",
+    "c0fa7e3d9b9f8011be58bed2cbd9dd43ef9ff6614c16414ec458106fc46b928f"
+  ],
+  "chosen_by_source": {
+    "3a12589c129eb2c0c48d4a35ad6d9c77a5563d6e8b5673cc9eaf221cd48a5c58": 1146,
+    "c0fa7e3d9b9f8011be58bed2cbd9dd43ef9ff6614c16414ec458106fc46b928f": 30
+  },
+  "unique_ids": 1176,
+  "by_size": {
+    "7x7": {
+      "solved": 276
+    },
+    "6x6": {
+      "solved": 300
+    },
+    "5x5": {
+      "solved": 300
+    },
+    "8x8": {
+      "solved": 300
+    }
+  },
+  "attempts": {
+    "solved": 1196,
+    "timeout": 83
+  },
+  "attempt_seconds": 538.452,
+  "winning_calls": 8055
+}

@@ -1,0 +1,9 @@
+# These inputs are hashed byte-for-byte by the published corpus verifiers.
+solvers/ahksolve.py text eol=lf
+solvers/variant_sat_utils.py text eol=lf
+solvers/ssolve.py text eol=lf
+tests/run_ahksolve_corpus.py text eol=lf
+tests/run_ssolve_corpus.py text eol=lf
+# Historical sat.py and the original attempt journal have CRLF in their fingerprints.
+solvers/sat.py -text
+logs/s_full_attempts.jsonl -text

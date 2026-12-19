@@ -1,0 +1,6 @@
+Verified 1200 unique, complete truth-checked successes; every record digest matches the current corpus.
+5x5: solved 300/300; sum_s=4.85; max_s=0.0309
+6x6: solved 300/300; sum_s=11.24; max_s=0.0727
+7x7: solved 300/300; sum_s=23.27; max_s=0.1471
+8x8: solved 300/300; sum_s=46.47; max_s=0.2712
+calls 14265 total_record_seconds 85.82

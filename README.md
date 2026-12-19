@@ -157,6 +157,18 @@ python mcp/launcher.py "路径/到/游戏目录"            # 指定目录
 
 具体踩过的坑写在 [NOTES.md](NOTES.md)。
 
+## 一代独立规则：离线全库验收
+
+当前去重题库的 **25 类、24,993/24,993 题**均有通过记录：本轮逐题验证 12 类 11,465 题，另 13 类 13,528 题沿用历史全量结果。仅统计一代独立规则（含独立撇号和颜色标记），不代表实机通关或二代、复合规则覆盖。见[分规则报告和证据索引](logs/mv1_standalone_final.md)。
+
+本仓库不分发游戏题库或本机依赖。要复核总账，请自备与报告 SHA-256 一致的去重题库，放在 `game_data/mv1/puzzle/all_puzzles_dedup.txt`，从项目根目录运行：
+
+```sh
+python -B tests/audit_mv1_standalone.py --manifest logs/mv1_standalone_manifest.json
+```
+
+只核对总账不需要 Z3。重新跑题建议使用 Python 3.11+ 并安装 `z3-solver`（`python -m pip install z3-solver`）；不同版本和超时预算会影响耗时与完成率。
+
 ## 实测记录
 
 ### 纯推理（不用 `get_hint`）

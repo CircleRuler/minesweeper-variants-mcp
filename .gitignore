@@ -24,6 +24,9 @@ tools/inject_src/obj/
 shots/
 *.png
 *.log
+!logs/perf_s/baseline32.log
+!logs/perf_s/full1176.log
+!logs/perf_s/unit.log
 
 # 编辑器
 .vscode/

@@ -1,0 +1,361 @@
+{
+  "corpus_sha256": "2e729c6287bd1e4c421692c63dea1dc5f2c67543511cea2bf830cc03bc808fa5",
+  "old_journal_sha256": "acad90dec47e09f8b341648d48dd766c80096ba7e87f4c79c0956c01a9a24fc2",
+  "old_source": "3a12589c129eb2c0c48d4a35ad6d9c77a5563d6e8b5673cc9eaf221cd48a5c58",
+  "source": "c0fa7e3d9b9f8011be58bed2cbd9dd43ef9ff6614c16414ec458106fc46b928f",
+  "solver_sha256": "4c49ab6838bd0faa97ca29b20172cae9caf9196a6c7ae7f4c156a84feea800bf",
+  "runner_sha256": "361c3ea4b118e2e0b67d724443dc4369813997a83e4e140321431c07b990d849",
+  "fresh_journal_sha256": "5f065cddf35b05545d8c3417be943e9873a9324fa290b53d35517b6f7ce6b334",
+  "old_all": {
+    "unique_ids": 1176,
+    "passes": [
+      {
+        "budget": 0.8,
+        "attempts": 1176,
+        "outcomes": {
+          "solved": 1133,
+          "timeout": 43
+        },
+        "calls": 7692,
+        "seconds": 320.299
+      },
+      {
+        "budget": 2,
+        "attempts": 43,
+        "outcomes": {
+          "solved": 11,
+          "timeout": 32
+        },
+        "calls": 141,
+        "seconds": 80.094
+      }
+    ],
+    "final": {
+      "solved": 1144,
+      "timeout": 32
+    },
+    "action_counts_on_solved": {
+      "flag": 19688,
+      "reveal": 27174
+    },
+    "failures": [
+      {
+        "puzzle_id": "[S]8x8-26-10193",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-10213",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-10225",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-10330",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-10597",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-10676",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-10761",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-11328",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-11540",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-11736",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-11749",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-11889",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-11902",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-11908",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-11960",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-12451",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-7018",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-7180",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-7533",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-7700",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-7772",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-7853",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-7933",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-7981",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-8027",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-8148",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-8809",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-9237",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-9685",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-9745",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-9923",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-9992",
+        "outcome": "timeout"
+      }
+    ]
+  },
+  "old_hard": {
+    "unique_ids": 32,
+    "passes": [
+      {
+        "budget": 0.8,
+        "attempts": 32,
+        "outcomes": {
+          "timeout": 32
+        },
+        "calls": 40,
+        "seconds": 26.606
+      },
+      {
+        "budget": 2,
+        "attempts": 32,
+        "outcomes": {
+          "timeout": 32
+        },
+        "calls": 40,
+        "seconds": 65.014
+      }
+    ],
+    "final": {
+      "timeout": 32
+    },
+    "action_counts_on_solved": {
+      "flag": 0,
+      "reveal": 0
+    },
+    "failures": [
+      {
+        "puzzle_id": "[S]8x8-26-10193",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-10213",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-10225",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-10330",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-10597",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-10676",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-10761",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-11328",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-11540",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-11736",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-11749",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-11889",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-11902",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-11908",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-11960",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-12451",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-7018",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-7180",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-7533",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-7700",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-7772",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-7853",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-7933",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-7981",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-8027",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-8148",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-8809",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-9237",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-9685",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-9745",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-9923",
+        "outcome": "timeout"
+      },
+      {
+        "puzzle_id": "[S]8x8-26-9992",
+        "outcome": "timeout"
+      }
+    ]
+  },
+  "fresh": {
+    "unique_ids": 1176,
+    "passes": [
+      {
+        "budget": 0.8,
+        "attempts": 1176,
+        "outcomes": {
+          "solved": 1176
+        },
+        "calls": 8055,
+        "seconds": 273.559
+      },
+      {
+        "budget": 2,
+        "attempts": 0,
+        "outcomes": {},
+        "calls": 0,
+        "seconds": 0
+      }
+    ],
+    "final": {
+      "solved": 1176
+    },
+    "action_counts_on_solved": {
+      "flag": 20520,
+      "reveal": 28333
+    },
+    "failures": []
+  }
+}

@@ -7,3 +7,7 @@ tests/run_ssolve_corpus.py text eol=lf
 # Historical sat.py and the original attempt journal have CRLF in their fingerprints.
 solvers/sat.py -text
 logs/s_full_attempts.jsonl -text
+# The D benchmark also records the exact solver bytes.
+solvers/dsolve.py text eol=crlf
+# Preserve the exact fresh S attempt journals cited by their audit summaries.
+logs/perf_s/*.jsonl text eol=crlf

@@ -12,6 +12,7 @@ whether the opposite value remains possible.  A timeout never becomes a claim.
 import time
 
 from sat import SAT, exactly
+from variant_sat_utils import _load_z3
 
 
 UNKNOWN = {"#"}
@@ -34,6 +35,11 @@ def neighbors4(x, y, w, h):
             yield nx, ny
 
 
+def _validate_shape(grid, w, h):
+    if w < 0 or h < 0 or len(grid) != h or any(len(row) != w for row in grid):
+        raise ValueError("grid dimensions do not match w and h")
+
+
 def _build_model(grid, w, h, total):
     """Return (SAT instance, cell variables, unknown coordinates).
 
@@ -41,8 +47,7 @@ def _build_model(grid, w, h, total):
     unit clauses, which lets clue and global-count constraints use one uniform
     representation.
     """
-    if w < 0 or h < 0 or len(grid) != h or any(len(row) != w for row in grid):
-        raise ValueError("grid dimensions do not match w and h")
+    _validate_shape(grid, w, h)
 
     sat = SAT()
     vars_by_cell = {
@@ -105,6 +110,85 @@ def solve(grid, w, h, total, budget=6.0, assume_cap=64):
 
 def solve_detailed(grid, w, h, total, budget=6.0, assume_cap=64):
     """Return deductions plus a diagnostic status for corpus regression."""
+    z3 = _load_z3()
+    if z3 is not None:
+        return _solve_z3(z3, grid, w, h, total, budget, assume_cap)
+    return _solve_legacy(grid, w, h, total, budget, assume_cap)
+
+
+def _solve_z3(z3, grid, w, h, total, budget=6.0, assume_cap=64):
+    """Prove the backbone of the domino model using native cardinalities."""
+    _validate_shape(grid, w, h)
+    cells = [(x, y) for y in range(h) for x in range(w)]
+    unknown = [p for p in cells if grid[p[1]][p[0]] in UNKNOWN]
+    if not unknown:
+        return set(), set(), "no-unknown"
+    if len(unknown) > assume_cap:
+        return set(), set(), "too-many-unknown"
+    if total < 0 or total > len(cells) or total % 2:
+        return set(), set(), "inconsistent"
+    if budget <= 0:
+        return set(), set(), "timeout"
+    deadline = time.monotonic() + budget
+    solver = z3.SolverFor("QF_FD")
+    symbols = {p: z3.Bool(f"d_{p[0]}_{p[1]}") for p in unknown}
+    flags = {p for p in cells if grid[p[1]][p[0]] == "F"}
+
+    def count_eq(group, target):
+        terms = []
+        for p in group:
+            if p in flags:
+                target -= 1
+            elif p in symbols:
+                terms.append((symbols[p], 1))
+        if not terms or not 0 <= target <= len(terms):
+            return z3.BoolVal(not terms and target == 0)
+        return z3.PbEq(terms, target)
+
+    # Each domino covers one cell of either colour. Together these two
+    # counts enforce the full mine total, including already flagged cells.
+    constraints = [count_eq((p for p in cells if sum(p) % 2 == colour), total // 2)
+                   for colour in (0, 1)]
+    for x, y in cells:
+        p = (x, y)
+        if p in flags or p in symbols:
+            partner = count_eq(neighbors4(x, y, w, h), 1)
+            constraints.append(partner if p in flags else z3.Implies(symbols[p], partner))
+        else:
+            value = grid[y][x]
+            if value in "0123456789":
+                constraints.append(count_eq(neighbors8(x, y, w, h), int(value)))
+    solver.add(*constraints)
+
+    def check(*assumptions):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return z3.unknown
+        solver.set(timeout=max(1, int(remaining * 1000)))
+        return solver.check(*assumptions)
+
+    status = check()
+    if status != z3.sat:
+        return set(), set(), "inconsistent" if status == z3.unsat else "timeout"
+    model = solver.model()
+    base = {p for p in unknown if z3.is_true(model.eval(symbols[p], model_completion=True))}
+    # A satisfying alternative witnesses every changed cell as ambiguous.
+    # Only UNSAT proves that *none* of the remaining cells can flip.
+    flips = {p: z3.Not(symbols[p]) if p in base else symbols[p] for p in unknown}
+    while flips:
+        status = check(z3.Or(*flips.values()))
+        if status == z3.unsat:
+            return base & flips.keys(), flips.keys() - base, "complete"
+        if status != z3.sat:
+            return set(), set(), "timeout"
+        model = solver.model()
+        flips = {p: lit for p, lit in flips.items()
+                 if not z3.is_true(model.eval(lit, model_completion=True))}
+    return set(), set(), "no-forced"
+
+
+def _solve_legacy(grid, w, h, total, budget=6.0, assume_cap=64):
+    """Independently callable in-tree SAT fallback (no Z3 calls)."""
     sat, vars_by_cell, unknown = _build_model(grid, w, h, total)
     if not unknown:
         return set(), set(), "no-unknown"

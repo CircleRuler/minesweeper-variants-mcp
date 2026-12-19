@@ -1,0 +1,20 @@
+test_accepts_a_single_four_connected_path (test_ssolve.SnakeModelTests.test_accepts_a_single_four_connected_path) ... ok
+test_batched_backbone_matches_independent_path_enumerator (test_ssolve.SnakeModelTests.test_batched_backbone_matches_independent_path_enumerator) ... ok
+test_lazy_cut_rejects_long_cycle_plus_separate_pair (test_ssolve.SnakeModelTests.test_lazy_cut_rejects_long_cycle_plus_separate_pair) ... ok
+test_rejects_branching_mine_shape (test_ssolve.SnakeModelTests.test_rejects_branching_mine_shape) ... ok
+test_rejects_disconnected_cycle_and_path (test_ssolve.SnakeModelTests.test_rejects_disconnected_cycle_and_path) ... ok
+1/2 [S]2x2-2-10000 error {'error': 1} elapsed=0.0s
+2/2 [S]2x2-2-10001 solved {'error': 1, 'solved': 1} elapsed=0.0s
+RESULT {'error': 1, 'solved': 1}
+RESULT {'solved': 2}
+test_failure_is_journaled_and_next_id_runs_and_resumes (test_ssolve_corpus.SnakeCorpusTests.test_failure_is_journaled_and_next_id_runs_and_resumes) ... ok
+test_loader_selects_only_exact_standalone_snake_ids (test_ssolve_corpus.SnakeCorpusTests.test_loader_selects_only_exact_standalone_snake_ids) ... ok
+test_rejects_answer_that_is_not_one_simple_path (test_ssolve_corpus.SnakeCorpusTests.test_rejects_answer_that_is_not_one_simple_path) ... ok
+test_rejects_payload_length_mismatch (test_ssolve_corpus.SnakeCorpusTests.test_rejects_payload_length_mismatch) ... ok
+test_simulation_rejects_a_mine_deduction_on_a_safe_cell (test_ssolve_corpus.SnakeCorpusTests.test_simulation_rejects_a_mine_deduction_on_a_safe_cell) ... ok
+test_x_major_decode_and_ordinary_clue (test_ssolve_corpus.SnakeCorpusTests.test_x_major_decode_and_ordinary_clue) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.076s
+
+OK

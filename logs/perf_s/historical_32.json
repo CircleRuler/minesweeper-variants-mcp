@@ -1,0 +1,162 @@
+[
+  {
+    "puzzle_id": "[S]8x8-26-10193",
+    "record_hash": "5a9b9d92c380e3b2a15a842eafabbacbac1222614e3132e6300af003024a8907",
+    "line": 890
+  },
+  {
+    "puzzle_id": "[S]8x8-26-10213",
+    "record_hash": "9fc310a4cee988613462f6c98ee2ff12bb3a2cea942187d34ca5197547ebb27f",
+    "line": 893
+  },
+  {
+    "puzzle_id": "[S]8x8-26-10225",
+    "record_hash": "8003176c8ebe5b0389a9d10535c9a136c417dc48c0fef344d2f3a4c012a424de",
+    "line": 896
+  },
+  {
+    "puzzle_id": "[S]8x8-26-10330",
+    "record_hash": "c70c6b937c6719e829fa7cd28990e60d8d1f7814f6c91b80d08669f56b211f5f",
+    "line": 904
+  },
+  {
+    "puzzle_id": "[S]8x8-26-10597",
+    "record_hash": "78a8907c4edddcb5bcf4b8505acc704e69c8d1a7d4da9ba9bd673c2b9873279e",
+    "line": 918
+  },
+  {
+    "puzzle_id": "[S]8x8-26-10676",
+    "record_hash": "1a164c51c66eb3aa084bb7c04ea70f71e6ff2f73ca39715caf7202247edeb5f3",
+    "line": 925
+  },
+  {
+    "puzzle_id": "[S]8x8-26-10761",
+    "record_hash": "6b16e83fef043bfa48b3103e4a659c18ed0a4fe8191f24a5051ef5230c92d9a5",
+    "line": 929
+  },
+  {
+    "puzzle_id": "[S]8x8-26-11328",
+    "record_hash": "143ed821ef9e6b2d4daad6bb759ee0c16aa81ab8b5237476fab1ee3585b8b51d",
+    "line": 962
+  },
+  {
+    "puzzle_id": "[S]8x8-26-11540",
+    "record_hash": "390603d553180ffa43482c6a454f381464d8756207a19bc7beacbce71df0c674",
+    "line": 978
+  },
+  {
+    "puzzle_id": "[S]8x8-26-11736",
+    "record_hash": "777d1699f0e7213d03e04f210045a6edae5eea5673f7ad0e63fbd6b9762b660a",
+    "line": 988
+  },
+  {
+    "puzzle_id": "[S]8x8-26-11749",
+    "record_hash": "6f23b67c989bb2ae528cc6e1e8c0964eb1d45fcd6dd7855d8e824aa82800d073",
+    "line": 990
+  },
+  {
+    "puzzle_id": "[S]8x8-26-11889",
+    "record_hash": "6c3f154e2d56b937340d2c56a0faea9868a3bb6efa28492a66030e49a8af04f2",
+    "line": 998
+  },
+  {
+    "puzzle_id": "[S]8x8-26-11902",
+    "record_hash": "7c5ea45252c063796780343c45df81f3a899724a4dc2365f0837c4abf31ed952",
+    "line": 1000
+  },
+  {
+    "puzzle_id": "[S]8x8-26-11908",
+    "record_hash": "cfffc0d42ea71d92d9d86d4722268b9730f8a584ce966304ea963e52e5838a85",
+    "line": 1003
+  },
+  {
+    "puzzle_id": "[S]8x8-26-11960",
+    "record_hash": "08e78e315b461fb45354cd49f5d7994ccd6a9e9e8b8fa452d9877dc7e6e75b2e",
+    "line": 1007
+  },
+  {
+    "puzzle_id": "[S]8x8-26-12451",
+    "record_hash": "7a0445cd6f200717854d10d20adc507114f1e025a18d2736b79b6e2161bd69a0",
+    "line": 1024
+  },
+  {
+    "puzzle_id": "[S]8x8-26-7018",
+    "record_hash": "38e1ca915107af9bbd233fe0b68747150de8012989a223ad908c2f93d8f24da9",
+    "line": 1047
+  },
+  {
+    "puzzle_id": "[S]8x8-26-7180",
+    "record_hash": "028f108a2416fe1959045746f7835bb15c28930345284fea51f7aed78b0083c3",
+    "line": 1057
+  },
+  {
+    "puzzle_id": "[S]8x8-26-7533",
+    "record_hash": "a6a0d2ec1037219c8cbd4e92a6d760ad15299f266051e061a4146ebe1d52cff6",
+    "line": 1084
+  },
+  {
+    "puzzle_id": "[S]8x8-26-7700",
+    "record_hash": "c76a1182831c57cfbd025040d253dd949aa0baf572e007e71ada7d6aebf0b0e6",
+    "line": 1094
+  },
+  {
+    "puzzle_id": "[S]8x8-26-7772",
+    "record_hash": "8988be6cbda3aa15af448b973e80eac1749053b5f6e927ca0914fbff06bd02e7",
+    "line": 1100
+  },
+  {
+    "puzzle_id": "[S]8x8-26-7853",
+    "record_hash": "0ae39fc1f0e294b8ae847bf74fe2e7c62c8e13aacaf25d6bb374e57894334103",
+    "line": 1107
+  },
+  {
+    "puzzle_id": "[S]8x8-26-7933",
+    "record_hash": "887f0c61b621cad4111bd70021123bfd5621bbe915c2cb5faa15385b787c42c8",
+    "line": 1113
+  },
+  {
+    "puzzle_id": "[S]8x8-26-7981",
+    "record_hash": "f8be32ef96168e987eb2cc8762614ac65d20373c5039735cdebd1144dd20df8e",
+    "line": 1115
+  },
+  {
+    "puzzle_id": "[S]8x8-26-8027",
+    "record_hash": "e02830a04e9fab959a5a741dc659e855ade80ab36f0a05576a4f396b9256dca6",
+    "line": 1119
+  },
+  {
+    "puzzle_id": "[S]8x8-26-8148",
+    "record_hash": "95a08816e0c0c89ecb7ae9aa4bcfc5e39c75694eb25117c864c39a5c6f41c037",
+    "line": 1128
+  },
+  {
+    "puzzle_id": "[S]8x8-26-8809",
+    "record_hash": "e9206fbaa552a71397fdd5ce414d059a39c741457a46ec9469178a0cd8d8db01",
+    "line": 1159
+  },
+  {
+    "puzzle_id": "[S]8x8-26-9237",
+    "record_hash": "72b465d8e6ade51b8c5d152ef298fa1443beee573824c4dfd14570678b5f87f2",
+    "line": 1181
+  },
+  {
+    "puzzle_id": "[S]8x8-26-9685",
+    "record_hash": "4b4b088f29dd13929b3104a3f25ef085eb4a34ce867b3424d2d308b77cf39f4c",
+    "line": 1197
+  },
+  {
+    "puzzle_id": "[S]8x8-26-9745",
+    "record_hash": "f0dade48af907e9f6caa13f5ea89436200812e8d7e1c254480eba28c6048f724",
+    "line": 1201
+  },
+  {
+    "puzzle_id": "[S]8x8-26-9923",
+    "record_hash": "e1b85cca7c2a9d0ab6d0728f5a98866f50f8e6feab3df6329770268e05617bb3",
+    "line": 1215
+  },
+  {
+    "puzzle_id": "[S]8x8-26-9992",
+    "record_hash": "6e9278f4e86ea3809bd28a917972a08935b9606598a5be64bd03e22abd82d3eb",
+    "line": 1219
+  }
+]

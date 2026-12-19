@@ -1,7 +1,9 @@
 """Soundness regressions for the [D] domino solver."""
+import os
 import pathlib
 import sys
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "solvers"))
@@ -85,6 +87,79 @@ class DRuleEncodingTests(unittest.TestCase):
         self.assertIs(sat.solve(), False)
         sat, _, _ = dsolve._build_model([["2", "#"], ["#", "#"]], 2, 2, 2)
         self.assertIs(sat.solve(), True)
+
+
+class DBackendTests(unittest.TestCase):
+    @staticmethod
+    def truth_boards(cells, w, h):
+        for bits in range(1 << len(cells)):
+            mines = {cell for i, cell in enumerate(cells) if bits & (1 << i)}
+            if degree_rule_holds(mines, w, h):
+                yield mines
+
+    @staticmethod
+    def clue(cell, mines):
+        x, y = cell
+        return sum(max(abs(x - mx), abs(y - my)) <= 1 for mx, my in mines)
+
+    def test_all_reveal_masks_match_independent_backbone_and_legacy(self):
+        z3 = dsolve._load_z3()
+        if z3 is None:
+            self.skipTest("optional Z3 not available")
+        w, h = 3, 2
+        cells = [(x, y) for y in range(h) for x in range(w)]
+        truths = list(self.truth_boards(cells, w, h))
+        for truth in truths:
+            for mask in range(1 << len(cells)):
+                known = {p for i, p in enumerate(cells) if mask & (1 << i)}
+                unknown = set(cells) - known
+                grid = [["#"] * w for _ in range(h)]
+                for x, y in known:
+                    grid[y][x] = "F" if (x, y) in truth else str(self.clue((x, y), truth))
+                models = [m for m in truths if len(m) == len(truth)
+                          and m & known == truth & known
+                          and all(self.clue(p, m) == self.clue(p, truth) for p in known - truth)]
+                mines = unknown & set.intersection(*models)
+                safes = unknown - set.union(*models)
+                status = ("no-unknown" if not unknown else
+                          "complete" if mines or safes else "no-forced")
+                with self.subTest(grid=grid, total=len(truth)):
+                    expected = mines, safes, status
+                    self.assertEqual(dsolve._solve_z3(z3, grid, w, h, len(truth)), expected)
+                    self.assertEqual(dsolve._solve_legacy(grid, w, h, len(truth)), expected)
+
+    def test_inconsistent_inputs_and_ignored_special_clues(self):
+        cases = [(["###"], 1, (set(), set(), "inconsistent")),
+                 (["##"], 4, (set(), set(), "inconsistent")),
+                 (["2#", "Q?"], 2, (set(), set(), "inconsistent")),
+                 (["F#F"], 2, (set(), set(), "inconsistent")),
+                 (["Q##?"], 2, ({(1, 0), (2, 0)}, set(), "complete"))]
+        for grid, total, expected in cases:
+            args = grid, len(grid[0]), len(grid), total
+            with self.subTest(grid=grid, total=total):
+                self.assertEqual(dsolve.solve_detailed(*args), expected)
+                self.assertEqual(dsolve._solve_legacy(*args), expected)
+
+    def test_unavailable_and_disabled_z3_fall_back(self):
+        args = (["###"], 3, 1, 2)
+        with mock.patch.object(dsolve, "_solve_legacy", wraps=dsolve._solve_legacy) as legacy:
+            for ctx in (mock.patch.object(dsolve, "_load_z3", return_value=None),
+                        mock.patch.dict(os.environ, {"MV1_DISABLE_Z3": "1"})):
+                with ctx:
+                    self.assertEqual(dsolve.solve_detailed(*args), ({(1, 0)}, set(), "complete"))
+            self.assertEqual(legacy.call_count, 2)
+
+    def test_unproved_base_values_never_returned_on_timeout(self):
+        z3 = dsolve._load_z3()
+        if z3 is None:
+            self.skipTest("optional Z3 not available")
+        args = (["###"], 3, 1, 2)
+        # Time is available for the first model but not its disjunctive flip.
+        with mock.patch.object(dsolve.time, "monotonic", side_effect=[0, 0, 2]):
+            self.assertEqual(dsolve._solve_z3(z3, *args, budget=1), (set(), set(), "timeout"))
+        self.assertEqual(dsolve._solve_z3(z3, *args, budget=0), (set(), set(), "timeout"))
+        self.assertEqual(dsolve._solve_z3(z3, *args, assume_cap=2),
+                         (set(), set(), "too-many-unknown"))
 
 
 if __name__ == "__main__":

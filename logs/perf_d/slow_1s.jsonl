@@ -1,0 +1,2 @@
+{"id": "[D]8x8-20-10271", "outcome": "solved", "detail": null, "calls": 11, "backend": "native", "budget": 1.0, "solver_sha256": "cc554c8f5f1663b66404065ed1fb412bd78da437a3c168f81a7c9bf48921e2d6", "seconds": 0.167158, "slowest_call": 0.038672, "timeouts": 0}
+{"id": "[D]8x8-20-9514", "outcome": "solved", "detail": null, "calls": 14, "backend": "native", "budget": 1.0, "solver_sha256": "cc554c8f5f1663b66404065ed1fb412bd78da437a3c168f81a7c9bf48921e2d6", "seconds": 0.228734, "slowest_call": 0.033533, "timeouts": 0}

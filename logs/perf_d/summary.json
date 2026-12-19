@@ -1,0 +1,39 @@
+{
+  "corpus_sha256": "2e729c6287bd1e4c421692c63dea1dc5f2c67543511cea2bf830cc03bc808fa5",
+  "legacy": {
+    "counts": {
+      "solved": 1198,
+      "timeout": 2
+    },
+    "budget": 6,
+    "solver_sha256": "ca232ac2748b1aa44e2872b57b6e197a015657df37f0347a66aca6a84efeccc9",
+    "calls": 9438,
+    "timeout_calls": 3,
+    "timeout_ids": [
+      "[D]8x8-20-10271",
+      "[D]8x8-20-9514"
+    ],
+    "seconds": 608.413,
+    "median": 0.2331,
+    "p95": 1.6031,
+    "worst_puzzle": "[D]8x8-20-10271",
+    "worst_seconds": 13.462443,
+    "worst_call": 7.003343
+  },
+  "native": {
+    "counts": {
+      "solved": 1200
+    },
+    "budget": 6,
+    "solver_sha256": "cc554c8f5f1663b66404065ed1fb412bd78da437a3c168f81a7c9bf48921e2d6",
+    "calls": 9459,
+    "timeout_calls": 0,
+    "timeout_ids": [],
+    "seconds": 104.645,
+    "median": 0.0681,
+    "p95": 0.2093,
+    "worst_puzzle": "[D]8x8-20-11415",
+    "worst_seconds": 0.323822,
+    "worst_call": 0.045906
+  }
+}

@@ -1,0 +1,4 @@
+# Temporary lock / linker outputs; DLLs are already excluded by the root policy.
+*.obj
+*.lib
+*.jsonl.lock

@@ -1,0 +1,4 @@
+{"board_budget": 15, "budget": 5, "calls": 7, "flags": 26, "id": "[S][#'][@c]8x8-26-11725", "pair": ["S", "#'"], "reveals": 37, "seconds": 2.5336, "size": 8, "status": "solved"}
+{"board_budget": 15, "budget": 5, "calls": 10, "flags": 26, "id": "[S][N][@c]8x8-26-11205", "pair": ["S", "N"], "reveals": 33, "seconds": 1.864, "size": 8, "status": "solved"}
+{"board_budget": 15, "budget": 5, "calls": 11, "flags": 26, "id": "[S][W']8x8-26-11946", "pair": ["S", "W'"], "reveals": 37, "seconds": 2.2693, "size": 8, "status": "solved"}
+{"board_budget": 15, "budget": 5, "calls": 12, "flags": 26, "id": "[S][X']8x8-26-7071", "pair": ["S", "X'"], "reveals": 34, "seconds": 2.5805, "size": 8, "status": "solved"}

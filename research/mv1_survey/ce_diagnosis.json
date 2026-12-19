@@ -1,0 +1,51 @@
+{
+  "cuts": {
+    "constructor_s": 0.0009176,
+    "first_check": "sat",
+    "first_result": "timeout",
+    "first_sat_s": 0.3145319,
+    "last_check": "unknown",
+    "proof_checks": 18,
+    "proof_s": 9.6703251,
+    "public_input_s": 0.0021218,
+    "step_budget_s": 10
+  },
+  "independent_audit": {
+    "elapsed_s": 0.4183,
+    "status": "solved",
+    "verified": 60
+  },
+  "patterns": {
+    "board_budget_s": 90,
+    "calls": 60,
+    "constructor_s": 0.0000218,
+    "elapsed_s": 0.0321,
+    "first_move_s": 0.0008639,
+    "first_relaxed_feasible_s": 0.0000491,
+    "first_relaxed_proof_s": 0.0008096,
+    "full_feasible_s": 0.0009579,
+    "full_moves": 14,
+    "full_proof_s": 0.0034521,
+    "full_queries": 50,
+    "initial_exposure_s": 0.0001466,
+    "moves": 60,
+    "nodes": 4530,
+    "relaxed_feasible_s": 0.0019997,
+    "relaxed_moves": 46,
+    "relaxed_proof_s": 0.0247132,
+    "relaxed_queries": 820,
+    "status": "solved",
+    "step_budget_s": 15
+  },
+  "rank": {
+    "constructor_s": 0.0228241,
+    "first_check": "sat",
+    "first_result": "timeout",
+    "first_sat_s": 0.1803105,
+    "last_check": "unknown",
+    "proof_checks": 21,
+    "proof_s": 1.3111984,
+    "public_input_s": 0.0026252,
+    "step_budget_s": 1.5
+  }
+}

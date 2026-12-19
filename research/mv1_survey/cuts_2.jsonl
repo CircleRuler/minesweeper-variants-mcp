@@ -1,0 +1,4 @@
+{"board_budget": 60, "budget": 10, "calls": 10, "encoding": "public-component-cuts", "flags": 26, "id": "[O][K]8x8-26-9905", "pair": ["O", "K"], "reveals": 34, "seconds": 1.108, "size": 8, "status": "solved"}
+{"board_budget": 60, "budget": 10, "calls": 14, "encoding": "public-component-cuts", "flags": 26, "id": "[O][L]8x8-26-9615", "pair": ["O", "L"], "reveals": 31, "seconds": 0.7587, "size": 8, "status": "solved"}
+{"board_budget": 60, "budget": 10, "calls": 10, "encoding": "public-component-cuts", "flags": 26, "id": "[O][N][@c]8x8-26-8024", "pair": ["O", "N"], "reveals": 31, "seconds": 0.7552, "size": 8, "status": "solved"}
+{"board_budget": 60, "budget": 10, "calls": 14, "encoding": "public-component-cuts", "flags": 26, "id": "[O][W]8x8-26-12248", "pair": ["O", "W"], "reveals": 36, "seconds": 1.176, "size": 8, "status": "solved"}

@@ -1,0 +1,2 @@
+{"calls": 8, "family_inventory": 800, "flags": 26, "id": "[C][Q]8x8-26-7116", "pair": ["C", "Q"], "remaining": 0, "retry": "public-component-cuts", "reveals": 28, "seconds": 0.2914, "size": 8, "size_inventory": 200, "status": "solved"}
+{"calls": 7, "family_inventory": 800, "flags": 20, "id": "[O][T]7x7-20-11679", "pair": ["O", "T"], "remaining": 0, "retry": "public-component-cuts", "reveals": 28, "seconds": 0.1933, "size": 7, "size_inventory": 200, "status": "solved"}

@@ -1,0 +1,8 @@
+{"board_budget": 15, "budget": 5, "calls": 18, "flags": 26, "id": "[O][#][@c]8x8-26-12651", "pair": ["O", "#"], "reveals": 32, "seconds": 7.9431, "size": 8, "status": "solved"}
+{"board_budget": 15, "budget": 5, "calls": 12, "flags": 26, "id": "[O][E]8x8-26-10086", "pair": ["O", "E"], "reveals": 34, "seconds": 2.7846, "size": 8, "status": "solved"}
+{"board_budget": 15, "budget": 5, "calls": 8, "flags": 26, "id": "[O][E']8x8-26-9152", "pair": ["O", "E'"], "reveals": 36, "seconds": 6.3198, "size": 8, "status": "solved"}
+{"board_budget": 15, "budget": 5, "calls": 1, "flags": 0, "id": "[O][K]8x8-26-9905", "pair": ["O", "K"], "reveals": 0, "seconds": 5.0194, "size": 8, "status": "timeout"}
+{"board_budget": 15, "budget": 5, "calls": 2, "flags": 4, "id": "[O][L]8x8-26-9615", "pair": ["O", "L"], "reveals": 2, "seconds": 6.1955, "size": 8, "status": "timeout"}
+{"board_budget": 15, "budget": 5, "calls": 4, "flags": 5, "id": "[O][N][@c]8x8-26-8024", "pair": ["O", "N"], "reveals": 6, "seconds": 6.846, "size": 8, "status": "timeout"}
+{"board_budget": 15, "budget": 5, "calls": 3, "flags": 5, "id": "[O][W]8x8-26-12248", "pair": ["O", "W"], "reveals": 3, "seconds": 6.4228, "size": 8, "status": "timeout"}
+{"board_budget": 15, "budget": 5, "calls": 17, "flags": 26, "id": "[O][W']8x8-26-7257", "pair": ["O", "W'"], "reveals": 33, "seconds": 4.3099, "size": 8, "status": "solved"}

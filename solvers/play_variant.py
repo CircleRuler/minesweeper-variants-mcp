@@ -1,7 +1,7 @@
 """支持 [Q]、[T]、[D]、[B]、[M]、[L]、[N]、[X]、[P]、[E] 等扫雷变体的自动推理器。
 
 [T]、纯 [Q]、纯 [D]、纯 [B]、纯 [M][@c]、纯 [L]、纯 [N][@c]、纯 [X]、纯 [P] 和纯 [E] 使用独立求解器；
-尚未覆盖的复合规则会保守停止。
+复合规则只启用已逐题验证的 [D][X] 和 [Q][T]，其余组合保守停止。
 """
 
 import os
@@ -34,6 +34,7 @@ import xprimesolve
 import rainbowsolve
 import csolve9
 import ssolve
+import pairsolve
 
 GAME = r"C:\Program Files (x86)\Steam\steamapps\common\14 Minesweeper Variants"
 LIMIT = 20
@@ -117,6 +118,23 @@ def parse_rules(text):
     [T]（无三连）走独立求解器 tsolve，不走这里的 2x2 逻辑。
     """
     return "无方" in text or "2x2" in text.replace(" ", "")
+
+
+# Enable only after a complete, independently checked corpus replay.
+VERIFIED_PAIRS = frozenset(("[D][X]", "[Q][T]", "[Q][X]", "[T][X]"))
+
+
+def verified_pair(puzzle_id, w, h):
+    match = re.fullmatch(r"((?:\[[A-Z]\]){2})([5-8])x([5-8])-[0-9]+-[0-9]+", puzzle_id or "")
+    if (match and match[1] in VERIFIED_PAIRS
+            and int(match[2]) == w == h == int(match[3])):
+        return match[1]
+    return None
+
+
+def has_multiple_rules(puzzle_id):
+    return len([tag for tag in re.findall(r"\[([^\]]+)\]", puzzle_id or "")
+                if not tag.startswith("@")]) >= 2
 
 
 def supports_square_solver(puzzle_id):
@@ -594,6 +612,8 @@ def play(setname):
 
     pid, w, h, grid, clue_rules, clue_values = parse_view_details(bridge_cmd("view"))
     total = int(pid.rsplit("-", 2)[1]) if pid and pid.count("-") >= 2 else 0
+    initial_pid = pid
+    pair = verified_pair(pid, w, h)
     domino_supported = supports_domino_solver(pid)
     balanced = balanced or is_balanced_variant(pid or "")
     balanced_supported = supports_balanced_solver(pid)
@@ -619,7 +639,7 @@ def play(setname):
     print(f"规则判定 no_square={no_square} no_triple={no_triple} domino={domino} balanced={balanced} weighted={weighted} liar={liar} negative={negative} cross={cross} tapa_count={tapa_count} cave={cave} cave2={cave2} c={c_supported} v={v_supported} ring={ring_supported} snake={snake_supported} new={new_supported} rainbow={rainbow_supported}", flush=True)
     if (cave or cave2) and not cave_supported:
         print("当前 E 求解器只覆盖纯 [E]；含 [E] 或 [E'] 的其它关卡会保守停在无推断状态。", flush=True)
-    if cross and not cross_supported:
+    if cross and not cross_supported and not pair:
         print("当前 X 求解器只覆盖纯 [X]；本局将保守停在无推断状态。", flush=True)
     if tapa_count and not tapa_count_supported:
         print("当前 P 求解器只覆盖纯 [P]；本局将保守停在无推断状态。", flush=True)
@@ -631,7 +651,7 @@ def play(setname):
         print("当前 M 求解器只覆盖纯 [M][@c]；本局将保守停在无推断状态。", flush=True)
     if balanced and not balanced_supported:
         print("当前 B 求解器不覆盖复合规则线索；本局将保守停在无推断状态。", flush=True)
-    if domino and not domino_supported:
+    if domino and not domino_supported and not pair:
         print("当前 D 求解器不覆盖复合规则线索；本局将保守停在无推断状态。", flush=True)
     print(f"\n关卡 {pid}  {w}x{h}  雷数 {total}", flush=True)
     show(grid, "开局")
@@ -640,6 +660,9 @@ def play(setname):
     prev = None
     for step in range(400):
         pid, w, h, grid, clue_rules, clue_values = parse_view_details(bridge_cmd("view"))
+        if pid != initial_pid:
+            print("关卡已切换，本次推理停止。", flush=True)
+            break
         sig = "".join("".join(r) for r in grid)
         if "#" not in sig:
             print("\n✅ 通关", flush=True)
@@ -649,7 +672,18 @@ def play(setname):
             break
         prev = sig
 
-        if supports_o_solver(pid):
+        if pair and verified_pair(pid, w, h) == pair:
+            mine, safe, status = pairsolve.solve_detailed(grid, w, h, total, pair)
+            if status != "complete":
+                reason = {"no-backend": "缺少此组合所需的 Z3 推理组件",
+                          "timeout": "本轮用时达到上限", "no-forced": "没有能确定的格子",
+                          "inconsistent": "盘面与规则矛盾", "malformed": "盘面格式不受支持"}
+                print(f"[{step}] {pair} 停止：{reason.get(status, status)}。不猜格。", flush=True)
+                break
+        elif has_multiple_rules(pid):
+            print(f"[{step}] 未验证的规则组合或棋盘尺寸，本局不推断。", flush=True)
+            break
+        elif supports_o_solver(pid):
             mine, safe = osolve.solve(grid, w, h, total)
         elif rainbow_supported:
             mine, safe = rainbowsolve.solve(grid, w, h, total, clue_rules, clue_values)
